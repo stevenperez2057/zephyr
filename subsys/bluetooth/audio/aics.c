@@ -497,12 +497,12 @@ static ssize_t write_aics_control(struct bt_conn *conn, const struct bt_gatt_att
 	ARG_UNUSED(flags);
 
 	if (conn == NULL) { /* local write */
-		if (!k_sem_take(&sem_callback, K_NO_WAIT)) {
+		if (k_sem_take(&sem_callback, K_NO_WAIT) != 0) {
 			LOG_DBG("Local write rejected because callback is pending");
 			return -EBUSY;
 		}
 	} else {
-		if (!k_sem_take(&sem_callback, K_MSEC(500))) {
+		if (k_sem_take(&sem_callback, K_MSEC(500)) != 0) {
 			LOG_DBG("Remote write rejected because callback is pending");
 			return BT_GATT_ERR(BT_ATT_ERR_UNLIKELY);
 		}
@@ -615,7 +615,7 @@ static int aics_local_control_write(struct bt_aics *inst, struct bt_aics_gain_co
 	int8_t gain = 0;
 	ssize_t ret;
 
-	if (!k_sem_take(&sem_callback, K_NO_WAIT)) {
+	if (k_sem_take(&sem_callback, K_NO_WAIT) != 0) {
 		LOG_DBG("Write rejected because callback is pending");
 		return -EBUSY;
 	}
