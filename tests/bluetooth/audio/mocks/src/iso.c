@@ -19,6 +19,7 @@
 
 #include "conn.h"
 #include "iso.h"
+#include "mock_completion_events.h"
 
 /* List of fakes used by this unit tester */
 #define FFF_FAKES_LIST(FAKE) FAKE(bt_iso_chan_get_tx_sync)
@@ -171,6 +172,25 @@ int bt_iso_big_register_cb(struct bt_iso_big_cb *cb)
 	return 0;
 }
 
+static void complete_big_connection(const void *data)
+{
+	struct bt_iso_chan *const bis = *(struct bt_iso_chan *const *)data;
+	struct bt_conn *iso = malloc(sizeof(*iso));
+
+	zassert_not_null(iso);
+	iso->chan = bis;
+	mock_bt_iso_connected(iso);
+}
+
+static void complete_big_started(const void *data)
+{
+	struct bt_iso_big *const big = *(struct bt_iso_big *const *)data;
+
+	if (iso_cb != NULL && iso_cb->started != NULL) {
+		iso_cb->started(big);
+	}
+}
+
 int bt_iso_big_create(struct bt_le_ext_adv *padv, struct bt_iso_big_create_param *param,
 		      struct bt_iso_big **out_big)
 {
@@ -188,32 +208,22 @@ int bt_iso_big_create(struct bt_le_ext_adv *padv, struct bt_iso_big_create_param
 
 	for (uint8_t i = 0U; i < param->num_bis; i++) {
 		struct bt_iso_chan *bis = param->bis_channels[i];
-		struct bt_conn *iso;
 
 		zassert_not_null(bis);
-
-		iso = malloc(sizeof(struct bt_conn));
-		zassert_not_null(iso);
 		big->bis[i] = bis;
 		big->num_bis++;
-
-		iso->chan = bis;
-		mock_bt_iso_connected(iso);
+		mock_completion_submit(complete_big_connection, &bis, sizeof(bis));
 	}
 
 	*out_big = big;
-
-	if (iso_cb != NULL && iso_cb->started != NULL) {
-		iso_cb->started(big);
-	}
+	mock_completion_submit(complete_big_started, &big, sizeof(big));
 
 	return 0;
 }
 
-int bt_iso_big_terminate(struct bt_iso_big *big)
+static void complete_big_terminated(const void *data)
 {
-	/* TODO: Call chan->ops->disconnected(*chan); for each BIS */
-	zassert_not_equal(big->num_bis, 0);
+	struct bt_iso_big *const big = *(struct bt_iso_big *const *)data;
 
 	for (uint8_t i = 0U; i < big->num_bis; i++) {
 		struct bt_iso_chan *bis = big->bis[i];
@@ -228,6 +238,12 @@ int bt_iso_big_terminate(struct bt_iso_big *big)
 	}
 
 	free(big);
+}
+
+int bt_iso_big_terminate(struct bt_iso_big *big)
+{
+	zassert_not_equal(big->num_bis, 0);
+	mock_completion_submit(complete_big_terminated, &big, sizeof(big));
 
 	return 0;
 }

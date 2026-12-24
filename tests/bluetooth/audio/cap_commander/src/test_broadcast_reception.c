@@ -191,6 +191,9 @@ test_broadcast_reception_start(struct bt_cap_commander_broadcast_reception_start
 
 	err = bt_cap_commander_broadcast_reception_start(start_param);
 	zassert_equal(0, err, "Unexpected return value %d", err);
+	zexpect_call_count("bt_cap_commander_cb.broadcast_reception_start", 0,
+			   mock_cap_commander_broadcast_reception_start_cb_fake.call_count);
+	test_mock_events_run();
 
 	zexpect_call_count("bt_cap_commander_cb.broadcast_reception_start", 1,
 			   mock_cap_commander_broadcast_reception_start_cb_fake.call_count);
@@ -206,6 +209,7 @@ test_broadcast_reception_stop(struct bt_cap_commander_broadcast_reception_stop_p
 
 	err = bt_cap_commander_broadcast_reception_stop(stop_param);
 	zassert_equal(0, err, "Unexpected return value %d", err);
+	test_mock_events_run();
 
 	zexpect_call_count("bt_cap_commander_cb.broadcast_reception_stop", 1,
 			   mock_cap_commander_broadcast_reception_stop_cb_fake.call_count);
@@ -260,6 +264,7 @@ ZTEST_F(cap_commander_test_broadcast_reception, test_commander_reception_start_d
 	 */
 	err = bt_cap_commander_broadcast_reception_start(&fixture->start_param);
 	zassert_equal(0, err, "Unexpected return value %d", err);
+	test_mock_events_run();
 
 	zexpect_call_count("bt_cap_commander_cb.broadcast_reception_start", 2,
 			   mock_cap_commander_broadcast_reception_start_cb_fake.call_count);
@@ -525,6 +530,7 @@ ZTEST_F(cap_commander_test_broadcast_reception, test_commander_reception_stop_do
 	 */
 	err = bt_cap_commander_broadcast_reception_stop(&fixture->stop_param);
 	zassert_equal(0, err, "Unexpected return value %d", err);
+	test_mock_events_run();
 	zexpect_call_count("bt_cap_commander_cb.broadcast_reception_stop", 2,
 			   mock_cap_commander_broadcast_reception_stop_cb_fake.call_count);
 }

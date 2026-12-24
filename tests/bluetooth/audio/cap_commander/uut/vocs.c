@@ -16,6 +16,8 @@
 #include <zephyr/sys/util.h>
 #include <zephyr/toolchain.h>
 
+#include "test_common.h"
+
 static struct bt_vocs {
 	bool active;
 	struct bt_conn *conn;
@@ -29,12 +31,19 @@ int bt_vocs_client_conn_get(const struct bt_vocs *vocs, struct bt_conn **conn)
 	return 0;
 }
 
+static void mock_offset_set(void *data)
+{
+	struct bt_vocs *vocs = *(struct bt_vocs **)data;
+
+	vocs->cb->set_offset(vocs, 0);
+}
+
 int bt_vocs_state_set(struct bt_vocs *vocs, int16_t offset)
 {
 	ARG_UNUSED(offset);
 
 	if (vocs != NULL && vocs->cb != NULL && vocs->cb->set_offset != NULL) {
-		vocs->cb->set_offset(vocs, 0);
+		test_mock_event_submit(mock_offset_set, &vocs, sizeof(vocs));
 	}
 
 	return 0;

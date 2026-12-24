@@ -36,6 +36,7 @@
 #include "cap_handover.h"
 #include "conn.h"
 #include "expects_util.h"
+#include "mock_completion_events.h"
 #include "test_common.h"
 
 static void mock_init_rule_before(const struct ztest_unit_test *test, void *fixture)
@@ -188,6 +189,7 @@ static void cap_handover_unicast_to_broadcast_test_suite_before(void *f)
 
 	err = bt_cap_initiator_unicast_audio_start(&fixture->unicast_audio_start_param);
 	zassert_equal(err, 0, "Unexpected return value %d", err);
+	mock_completion_run();
 
 	zexpect_call_count("bt_cap_initiator_cb.unicast_start_complete_cb", 1,
 			   mock_unicast_start_complete_cb_fake.call_count);
@@ -262,6 +264,9 @@ static void cap_handover_unicast_to_broadcast_test_suite_after(void *f)
 
 		err = bt_cap_initiator_unicast_audio_stop(&param);
 		zassert_true(err == 0 || err == -EALREADY, "Unexpected error: %d", err);
+		if (err == 0) {
+			mock_completion_run();
+		}
 
 		err = bt_cap_unicast_group_delete(fixture->unicast_group);
 		zassert_true(err == 0, "Unexpected error: %d", err);
@@ -276,6 +281,9 @@ static void cap_handover_unicast_to_broadcast_test_suite_after(void *f)
 		err = bt_cap_initiator_broadcast_audio_stop(broadcast_source);
 		zassert_true(err == 0 || err == -EALREADY || err == -EBADMSG,
 			     "Unexpected error: %d", err);
+		if (err == 0) {
+			mock_completion_run();
+		}
 		err = bt_cap_initiator_broadcast_audio_delete(broadcast_source);
 		zassert_true(err == 0, "Unexpected error: %d", err);
 	}
@@ -308,6 +316,9 @@ static ZTEST_F(cap_handover_unicast_to_broadcast_test_suite, test_handover_unica
 
 	err = bt_cap_handover_unicast_to_broadcast(&fixture->unicast_to_broadcast_param);
 	zassert_equal(err, 0, "Unexpected return value %d", err);
+	zexpect_call_count("bt_cap_handover_cb.unicast_to_broadcast_complete", 0,
+			   mock_unicast_to_broadcast_complete_cb_fake.call_count);
+	mock_completion_run();
 	validate_handover_callback();
 	fixture->unicast_group = NULL;
 }
@@ -321,6 +332,8 @@ static ZTEST_F(cap_handover_unicast_to_broadcast_test_suite,
 
 	err = bt_cap_handover_unicast_to_broadcast(&fixture->unicast_to_broadcast_param);
 	zassert_equal(err, 0, "Unexpected return value %d", err);
+	mock_completion_run();
+	validate_handover_callback();
 	fixture->unicast_group = NULL;
 }
 
@@ -451,6 +464,7 @@ static ZTEST_F(cap_handover_unicast_to_broadcast_test_suite,
 	/* Test that it will fail if there are no active sink streams */
 	err = bt_cap_initiator_unicast_audio_stop(&param);
 	zassert_equal(err, 0, "Unexpected return value %d", err);
+	mock_completion_run();
 
 	err = bt_cap_handover_unicast_to_broadcast(&fixture->unicast_to_broadcast_param);
 	zassert_equal(err, -EINVAL, "Unexpected return value %d", err);
@@ -479,6 +493,7 @@ static ZTEST_F(cap_handover_unicast_to_broadcast_test_suite,
 	/* Stop so that we can change the metadata  */
 	err = bt_cap_initiator_unicast_audio_stop(&param);
 	zassert_equal(err, 0, "Unexpected return value %d", err);
+	mock_completion_run();
 
 	/* Make metadata unique per stream to require additional subgroups */
 	ARRAY_FOR_EACH(fixture->cap_streams, i) {
@@ -492,6 +507,7 @@ static ZTEST_F(cap_handover_unicast_to_broadcast_test_suite,
 	/* Restart with unique metadata */
 	err = bt_cap_initiator_unicast_audio_start(&fixture->unicast_audio_start_param);
 	zassert_equal(err, 0, "Unexpected return value %d", err);
+	mock_completion_run();
 
 	/* Attempt handover with unique metadata to trigger subgroup count > max */
 	err = bt_cap_handover_unicast_to_broadcast(&fixture->unicast_to_broadcast_param);

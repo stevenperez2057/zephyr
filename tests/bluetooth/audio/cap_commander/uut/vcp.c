@@ -20,6 +20,8 @@
 #include <zephyr/sys/util_macro.h>
 #include <zephyr/toolchain.h>
 
+#include "test_common.h"
+
 static struct bt_vcp_vol_ctlr_cb *vcp_cb;
 
 static struct bt_vcp_vol_ctlr {
@@ -46,30 +48,51 @@ int bt_vcp_vol_ctlr_conn_get(const struct bt_vcp_vol_ctlr *vol_ctlr, struct bt_c
 	return 0;
 }
 
+static void mock_vol_set(void *data)
+{
+	struct bt_vcp_vol_ctlr *vol_ctlr = *(struct bt_vcp_vol_ctlr **)data;
+
+	vcp_cb->vol_set(vol_ctlr, 0);
+}
+
 int bt_vcp_vol_ctlr_set_vol(struct bt_vcp_vol_ctlr *vol_ctlr, uint8_t volume)
 {
 	ARG_UNUSED(volume);
 
 	if (vcp_cb != NULL && vcp_cb->vol_set != NULL) {
-		vcp_cb->vol_set(vol_ctlr, 0);
+		test_mock_event_submit(mock_vol_set, &vol_ctlr, sizeof(vol_ctlr));
 	}
 
 	return 0;
+}
+
+static void mock_vol_mute(void *data)
+{
+	struct bt_vcp_vol_ctlr *vol_ctlr = *(struct bt_vcp_vol_ctlr **)data;
+
+	vcp_cb->mute(vol_ctlr, 0);
 }
 
 int bt_vcp_vol_ctlr_mute(struct bt_vcp_vol_ctlr *vol_ctlr)
 {
 	if (vcp_cb != NULL && vcp_cb->mute != NULL) {
-		vcp_cb->mute(vol_ctlr, 0);
+		test_mock_event_submit(mock_vol_mute, &vol_ctlr, sizeof(vol_ctlr));
 	}
 
 	return 0;
 }
 
+static void mock_vol_unmute(void *data)
+{
+	struct bt_vcp_vol_ctlr *vol_ctlr = *(struct bt_vcp_vol_ctlr **)data;
+
+	vcp_cb->unmute(vol_ctlr, 0);
+}
+
 int bt_vcp_vol_ctlr_unmute(struct bt_vcp_vol_ctlr *vol_ctlr)
 {
 	if (vcp_cb != NULL && vcp_cb->unmute != NULL) {
-		vcp_cb->unmute(vol_ctlr, 0);
+		test_mock_event_submit(mock_vol_unmute, &vol_ctlr, sizeof(vol_ctlr));
 	}
 
 	return 0;

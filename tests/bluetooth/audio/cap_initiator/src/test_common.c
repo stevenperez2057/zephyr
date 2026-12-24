@@ -26,6 +26,7 @@
 #include "cap_initiator.h"
 #include "conn.h"
 #include "expects_util.h"
+#include "mock_completion_events.h"
 #include "test_common.h"
 
 DEFINE_FFF_GLOBALS;
@@ -38,6 +39,7 @@ void test_mocks_init(void)
 
 void test_mocks_cleanup(void)
 {
+	mock_completion_cleanup();
 	mock_cap_initiator_cleanup();
 }
 
@@ -72,6 +74,7 @@ void test_unicast_set_state(struct bt_cap_stream *cap_stream, struct bt_conn *co
 
 	err = bt_bap_stream_config(conn, &cap_stream->bap_stream, ep, codec_cfg);
 	zassert_equal(err, 0, "Unexpected return value %d", err);
+	mock_completion_run();
 
 	/* Verify that the codec config data was updated */
 	zassert_true(util_eq(codec_cfg->data, codec_cfg->data_len, bap_stream->codec_cfg->data,

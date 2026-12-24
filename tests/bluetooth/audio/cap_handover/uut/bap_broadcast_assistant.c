@@ -21,6 +21,7 @@
 #include <zephyr/toolchain.h>
 #include <zephyr/ztest_assert.h>
 
+#include "mock_completion_events.h"
 #include "test_common.h"
 
 static struct bt_bap_broadcast_assistant_cb *broadcast_assistant_cb;
@@ -140,6 +141,74 @@ static struct bap_broadcast_assistant_instance *inst_by_conn(struct bt_conn *con
 	return assistant;
 }
 
+enum mock_ba_event_type {
+	BA_ADD,
+	BA_MOD,
+	BA_REM,
+};
+
+struct mock_ba_event {
+	enum mock_ba_event_type type;
+	struct bt_conn *conn;
+	struct bt_bap_scan_delegator_recv_state state;
+	uint8_t src_id;
+};
+
+static void complete_ba_event(const void *data)
+{
+	const struct mock_ba_event *event = data;
+
+	if (broadcast_assistant_cb == NULL) {
+		return;
+	}
+
+	switch (event->type) {
+	case BA_ADD:
+		if (broadcast_assistant_cb->add_src != NULL) {
+			broadcast_assistant_cb->add_src(event->conn, 0);
+		}
+		break;
+	case BA_MOD:
+		if (broadcast_assistant_cb->mod_src != NULL) {
+			broadcast_assistant_cb->mod_src(event->conn, 0);
+		}
+		break;
+	case BA_REM:
+		if (broadcast_assistant_cb->rem_src != NULL) {
+			broadcast_assistant_cb->rem_src(event->conn, 0);
+		}
+		break;
+	}
+
+	if (broadcast_assistant_cb == NULL) {
+		return;
+	}
+
+	if (event->type == BA_REM) {
+		if (broadcast_assistant_cb->recv_state_removed != NULL) {
+			broadcast_assistant_cb->recv_state_removed(event->conn, event->src_id);
+		}
+	} else if (broadcast_assistant_cb->recv_state != NULL) {
+		broadcast_assistant_cb->recv_state(event->conn, 0, &event->state);
+	}
+}
+
+static void queue_ba_event(enum mock_ba_event_type type, struct bt_conn *conn,
+			   const struct bt_bap_scan_delegator_recv_state *state, uint8_t src_id)
+{
+	struct mock_ba_event event = {
+		.type = type,
+		.conn = conn,
+		.src_id = src_id,
+	};
+
+	if (state != NULL) {
+		event.state = *state;
+	}
+
+	mock_completion_submit(complete_ba_event, &event, sizeof(event));
+}
+
 int bt_bap_broadcast_assistant_add_src(struct bt_conn *conn,
 				       const struct bt_bap_broadcast_assistant_add_src_param *param)
 {
@@ -169,14 +238,7 @@ int bt_bap_broadcast_assistant_add_src(struct bt_conn *conn,
 
 	bt_addr_le_copy(&assistant->recv_state.addr, &param->addr);
 
-	if (broadcast_assistant_cb != NULL) {
-		if (broadcast_assistant_cb->add_src != NULL) {
-			broadcast_assistant_cb->add_src(conn, 0);
-		}
-		if (broadcast_assistant_cb->recv_state != NULL) {
-			broadcast_assistant_cb->recv_state(conn, 0, &assistant->recv_state);
-		}
-	}
+	queue_ba_event(BA_ADD, conn, &assistant->recv_state, 0U);
 
 	return 0;
 }
@@ -204,15 +266,7 @@ int bt_bap_broadcast_assistant_mod_src(struct bt_conn *conn,
 		assistant->recv_state.subgroups[i].bis_sync = param->subgroups[i].bis_sync;
 	}
 
-	if (broadcast_assistant_cb != NULL) {
-		if (broadcast_assistant_cb->mod_src != NULL) {
-			broadcast_assistant_cb->mod_src(conn, 0);
-		}
-
-		if (broadcast_assistant_cb->recv_state != NULL) {
-			broadcast_assistant_cb->recv_state(conn, 0, &assistant->recv_state);
-		}
-	}
+	queue_ba_event(BA_MOD, conn, &assistant->recv_state, 0U);
 
 	return 0;
 }
@@ -244,15 +298,7 @@ int bt_bap_broadcast_assistant_rem_src(struct bt_conn *conn, uint8_t src_id)
 	}
 	(void)memset(&assistant->recv_state, 0, sizeof(assistant->recv_state));
 
-	if (broadcast_assistant_cb != NULL) {
-		if (broadcast_assistant_cb->rem_src != NULL) {
-			broadcast_assistant_cb->rem_src(conn, 0);
-		}
-
-		if (broadcast_assistant_cb->recv_state_removed != NULL) {
-			broadcast_assistant_cb->recv_state_removed(conn, src_id);
-		}
-	}
+	queue_ba_event(BA_REM, conn, NULL, src_id);
 
 	return 0;
 }

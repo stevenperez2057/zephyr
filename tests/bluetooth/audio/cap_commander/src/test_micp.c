@@ -106,6 +106,7 @@ ZTEST_F(cap_commander_test_micp, test_commander_change_microphone_gain_setting)
 
 	err = bt_cap_commander_change_microphone_gain_setting(&param);
 	zassert_equal(0, err, "Unexpected return value %d", err);
+	test_mock_events_run();
 
 	zexpect_call_count("bt_cap_commander_cb.microphone_gain_setting_changed", 1,
 			   mock_cap_commander_microphone_gain_changed_cb_fake.call_count);
@@ -139,6 +140,7 @@ ZTEST_F(cap_commander_test_micp, test_commander_change_microphone_gain_setting_d
 
 	err = bt_cap_commander_change_microphone_gain_setting(&param);
 	zassert_equal(0, err, "Unexpected return value %d", err);
+	test_mock_events_run();
 
 	zexpect_call_count("bt_cap_commander_cb.microphone_gain_setting_changed", 1,
 			   mock_cap_commander_microphone_gain_changed_cb_fake.call_count);
@@ -146,6 +148,7 @@ ZTEST_F(cap_commander_test_micp, test_commander_change_microphone_gain_setting_d
 	/* Test that it still works as expected if we set the same value twice */
 	err = bt_cap_commander_change_microphone_gain_setting(&param);
 	zassert_equal(0, err, "Unexpected return value %d", err);
+	test_mock_events_run();
 
 	zexpect_call_count("bt_cap_commander_cb.microphone_gain_setting_changed", 2,
 			   mock_cap_commander_microphone_gain_changed_cb_fake.call_count);
@@ -317,6 +320,7 @@ ZTEST_F(cap_commander_test_micp, test_commander_change_microphone_mute_state)
 
 	err = bt_cap_commander_change_microphone_mute_state(&param);
 	zassert_equal(0, err, "Unexpected return value %d", err);
+	test_mock_events_run();
 
 	zexpect_call_count("bt_cap_commander_cb.microphone_mute_changed", 1,
 			   mock_cap_commander_microphone_mute_changed_cb_fake.call_count);
@@ -349,6 +353,7 @@ ZTEST_F(cap_commander_test_micp, test_commander_change_microphone_mute_state_dou
 
 	err = bt_cap_commander_change_microphone_mute_state(&param);
 	zassert_equal(0, err, "Unexpected return value %d", err);
+	test_mock_events_run();
 
 	zexpect_call_count("bt_cap_commander_cb.microphone_mute_changed", 1,
 			   mock_cap_commander_microphone_mute_changed_cb_fake.call_count);
@@ -356,6 +361,7 @@ ZTEST_F(cap_commander_test_micp, test_commander_change_microphone_mute_state_dou
 	/* Test that it still works as expected if we set the same value twice */
 	err = bt_cap_commander_change_microphone_mute_state(&param);
 	zassert_equal(0, err, "Unexpected return value %d", err);
+	test_mock_events_run();
 
 	zexpect_call_count("bt_cap_commander_cb.microphone_mute_changed", 2,
 			   mock_cap_commander_microphone_mute_changed_cb_fake.call_count);

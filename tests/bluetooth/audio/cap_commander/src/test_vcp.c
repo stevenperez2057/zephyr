@@ -104,6 +104,7 @@ ZTEST_F(cap_commander_test_vcp, test_commander_change_volume)
 
 	err = bt_cap_commander_change_volume(&param);
 	zassert_equal(0, err, "Unexpected return value %d", err);
+	test_mock_events_run();
 
 	zexpect_call_count("bt_cap_commander_cb.volume_changed", 1,
 			   mock_cap_commander_volume_changed_cb_fake.call_count);
@@ -136,6 +137,7 @@ ZTEST_F(cap_commander_test_vcp, test_commander_change_volume_double)
 
 	err = bt_cap_commander_change_volume(&param);
 	zassert_equal(0, err, "Unexpected return value %d", err);
+	test_mock_events_run();
 
 	zexpect_call_count("bt_cap_commander_cb.volume_changed", 1,
 			   mock_cap_commander_volume_changed_cb_fake.call_count);
@@ -143,6 +145,7 @@ ZTEST_F(cap_commander_test_vcp, test_commander_change_volume_double)
 	/* Verify that it still works as expected if we set the same value twice */
 	err = bt_cap_commander_change_volume(&param);
 	zassert_equal(0, err, "Unexpected return value %d", err);
+	test_mock_events_run();
 
 	zexpect_call_count("bt_cap_commander_cb.volume_changed", 2,
 			   mock_cap_commander_volume_changed_cb_fake.call_count);
@@ -307,6 +310,7 @@ ZTEST_F(cap_commander_test_vcp, test_commander_change_volume_offset)
 
 	err = bt_cap_commander_change_volume_offset(&param);
 	zassert_equal(0, err, "Unexpected return value %d", err);
+	test_mock_events_run();
 
 	zexpect_call_count("bt_cap_commander_cb.volume_offset_changed", 1,
 			   mock_cap_commander_volume_offset_changed_cb_fake.call_count);
@@ -340,6 +344,7 @@ ZTEST_F(cap_commander_test_vcp, test_commander_change_volume_offset_double)
 
 	err = bt_cap_commander_change_volume_offset(&param);
 	zassert_equal(0, err, "Unexpected return value %d", err);
+	test_mock_events_run();
 
 	zexpect_call_count("bt_cap_commander_cb.volume_offset_changed", 1,
 			   mock_cap_commander_volume_offset_changed_cb_fake.call_count);
@@ -347,6 +352,7 @@ ZTEST_F(cap_commander_test_vcp, test_commander_change_volume_offset_double)
 	/* Verify that it still works as expected if we set the same value twice */
 	err = bt_cap_commander_change_volume_offset(&param);
 	zassert_equal(0, err, "Unexpected return value %d", err);
+	test_mock_events_run();
 
 	zexpect_call_count("bt_cap_commander_cb.volume_offset_changed", 2,
 			   mock_cap_commander_volume_offset_changed_cb_fake.call_count);
@@ -553,6 +559,7 @@ ZTEST_F(cap_commander_test_vcp, test_commander_change_volume_mute_state)
 
 	err = bt_cap_commander_change_volume_mute_state(&param);
 	zassert_equal(0, err, "Unexpected return value %d", err);
+	test_mock_events_run();
 
 	zexpect_call_count("bt_cap_commander_cb.volume_mute_changed", 1,
 			   mock_cap_commander_volume_mute_changed_cb_fake.call_count);
@@ -585,6 +592,7 @@ ZTEST_F(cap_commander_test_vcp, test_commander_change_volume_mute_state_double)
 
 	err = bt_cap_commander_change_volume_mute_state(&param);
 	zassert_equal(0, err, "Unexpected return value %d", err);
+	test_mock_events_run();
 
 	zexpect_call_count("bt_cap_commander_cb.volume_mute_changed", 1,
 			   mock_cap_commander_volume_mute_changed_cb_fake.call_count);
@@ -592,6 +600,7 @@ ZTEST_F(cap_commander_test_vcp, test_commander_change_volume_mute_state_double)
 	/* Verify that it still works as expected if we set the same value twice */
 	err = bt_cap_commander_change_volume_mute_state(&param);
 	zassert_equal(0, err, "Unexpected return value %d", err);
+	test_mock_events_run();
 
 	zexpect_call_count("bt_cap_commander_cb.volume_mute_changed", 2,
 			   mock_cap_commander_volume_mute_changed_cb_fake.call_count);

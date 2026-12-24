@@ -17,6 +17,8 @@
 #include <zephyr/sys/util.h>
 #include <zephyr/sys/util_macro.h>
 
+#include "test_common.h"
+
 static struct bt_micp_mic_ctlr_cb *micp_cb;
 
 static struct bt_micp_mic_ctlr {
@@ -42,19 +44,33 @@ int bt_micp_mic_ctlr_conn_get(const struct bt_micp_mic_ctlr *mic_ctlr, struct bt
 	return 0;
 }
 
+static void mock_mic_mute(void *data)
+{
+	struct bt_micp_mic_ctlr *mic_ctlr = *(struct bt_micp_mic_ctlr **)data;
+
+	micp_cb->mute_written(mic_ctlr, 0);
+}
+
 int bt_micp_mic_ctlr_mute(struct bt_micp_mic_ctlr *mic_ctlr)
 {
 	if (micp_cb != NULL && micp_cb->mute_written != NULL) {
-		micp_cb->mute_written(mic_ctlr, 0);
+		test_mock_event_submit(mock_mic_mute, &mic_ctlr, sizeof(mic_ctlr));
 	}
 
 	return 0;
 }
 
+static void mock_mic_unmute(void *data)
+{
+	struct bt_micp_mic_ctlr *mic_ctlr = *(struct bt_micp_mic_ctlr **)data;
+
+	micp_cb->unmute_written(mic_ctlr, 0);
+}
+
 int bt_micp_mic_ctlr_unmute(struct bt_micp_mic_ctlr *mic_ctlr)
 {
 	if (micp_cb != NULL && micp_cb->unmute_written != NULL) {
-		micp_cb->unmute_written(mic_ctlr, 0);
+		test_mock_event_submit(mock_mic_unmute, &mic_ctlr, sizeof(mic_ctlr));
 	}
 
 	return 0;

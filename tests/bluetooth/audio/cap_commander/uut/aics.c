@@ -15,6 +15,8 @@
 #include <zephyr/sys/util.h>
 #include <zephyr/toolchain.h>
 
+#include "test_common.h"
+
 static struct bt_aics {
 	bool active;
 	struct bt_conn *conn;
@@ -28,12 +30,19 @@ int bt_aics_client_conn_get(const struct bt_aics *aics, struct bt_conn **conn)
 	return 0;
 }
 
+static void mock_gain_set(void *data)
+{
+	struct bt_aics *aics = *(struct bt_aics **)data;
+
+	aics->cb->set_gain(aics, 0);
+}
+
 int bt_aics_gain_set(struct bt_aics *aics, int8_t gain)
 {
 	ARG_UNUSED(gain);
 
 	if (aics != NULL && aics->cb != NULL && aics->cb->set_gain != NULL) {
-		aics->cb->set_gain(aics, 0);
+		test_mock_event_submit(mock_gain_set, &aics, sizeof(aics));
 	}
 
 	return 0;

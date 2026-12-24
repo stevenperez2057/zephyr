@@ -24,6 +24,7 @@
 #include "cap_handover.h"
 #include "conn.h"
 #include "expects_util.h"
+#include "mock_completion_events.h"
 #include "test_common.h"
 
 DEFINE_FFF_GLOBALS;
@@ -36,6 +37,7 @@ void test_mocks_init(void)
 
 void test_mocks_cleanup(void)
 {
+	mock_completion_cleanup();
 	mock_bt_csip_cleanup();
 }
 

@@ -30,6 +30,7 @@
 #include "audio/bap_iso.h"
 #include "bap_unicast_client.h"
 #include "conn.h"
+#include "mock_completion_events.h"
 
 LOG_MODULE_REGISTER(bt_bap_unicast_client, CONFIG_BT_BAP_UNICAST_CLIENT_LOG_LEVEL);
 
@@ -141,10 +142,30 @@ static int unicast_client_ep_set_metadata(struct bt_bap_ep *ep, const uint8_t *d
 	return 0;
 }
 
+static void complete_config(const void *data)
+{
+	struct bt_bap_stream *stream = *(struct bt_bap_stream *const *)data;
+	struct bt_bap_unicast_client_cb *listener, *next;
+
+	SYS_SLIST_FOR_EACH_CONTAINER_SAFE(&unicast_client_cbs, listener, next, _node) {
+		if (listener->config != NULL) {
+			listener->config(stream, BT_BAP_ASCS_RSP_CODE_SUCCESS,
+					 BT_BAP_ASCS_REASON_NONE);
+		}
+	}
+
+	stream->ep->state = BT_BAP_EP_STATE_CODEC_CONFIGURED;
+
+	if (stream->ops != NULL && stream->ops->codec_configured != NULL) {
+		const struct bt_bap_qos_cfg_pref pref = {0};
+
+		stream->ops->codec_configured(stream, &pref);
+	}
+}
+
 int bt_bap_unicast_client_config(struct bt_bap_stream *stream,
 				 const struct bt_audio_codec_cfg *codec_cfg)
 {
-	struct bt_bap_unicast_client_cb *listener, *next;
 	struct bt_audio_codec_cfg *ep_codec_cfg;
 	int err;
 
@@ -175,27 +196,32 @@ int bt_bap_unicast_client_config(struct bt_bap_stream *stream,
 	ep_codec_cfg->target_latency = codec_cfg->target_latency;
 	ep_codec_cfg->target_phy = codec_cfg->target_phy;
 
-	SYS_SLIST_FOR_EACH_CONTAINER_SAFE(&unicast_client_cbs, listener, next, _node) {
-		if (listener->config != NULL) {
-			listener->config(stream, BT_BAP_ASCS_RSP_CODE_SUCCESS,
-					 BT_BAP_ASCS_REASON_NONE);
-		}
-	}
-
-	stream->ep->state = BT_BAP_EP_STATE_CODEC_CONFIGURED;
-
-	if (stream->ops != NULL && stream->ops->codec_configured != NULL) {
-		const struct bt_bap_qos_cfg_pref pref = {0};
-
-		stream->ops->codec_configured(stream, &pref);
-	}
+	mock_completion_submit(complete_config, &stream, sizeof(stream));
 
 	return 0;
 }
 
+static void complete_qos(const void *data)
+{
+	struct bt_bap_stream *stream = *(struct bt_bap_stream *const *)data;
+	struct bt_bap_unicast_client_cb *listener, *next;
+
+	SYS_SLIST_FOR_EACH_CONTAINER_SAFE(&unicast_client_cbs, listener, next, _node) {
+		if (listener->qos != NULL) {
+			listener->qos(stream, BT_BAP_ASCS_RSP_CODE_SUCCESS,
+				      BT_BAP_ASCS_REASON_NONE);
+		}
+	}
+
+	stream->ep->state = BT_BAP_EP_STATE_QOS_CONFIGURED;
+
+	if (stream->ops != NULL && stream->ops->qos_configured != NULL) {
+		stream->ops->qos_configured(stream);
+	}
+}
+
 int bt_bap_unicast_client_qos(struct bt_conn *conn, struct bt_bap_unicast_group *group)
 {
-	struct bt_bap_unicast_client_cb *listener, *next;
 	struct bt_bap_stream *stream;
 
 	if (conn == NULL || group == NULL) {
@@ -222,29 +248,35 @@ int bt_bap_unicast_client_qos(struct bt_conn *conn, struct bt_bap_unicast_group 
 		stream->qos = &stream->ep->qos;
 
 		if (stream->conn == conn) {
-			SYS_SLIST_FOR_EACH_CONTAINER_SAFE(&unicast_client_cbs, listener, next,
-							  _node) {
-				if (listener->qos != NULL) {
-					listener->qos(stream, BT_BAP_ASCS_RSP_CODE_SUCCESS,
-						      BT_BAP_ASCS_REASON_NONE);
-				}
-			}
-
-			stream->ep->state = BT_BAP_EP_STATE_QOS_CONFIGURED;
-
-			if (stream->ops != NULL && stream->ops->qos_configured != NULL) {
-				stream->ops->qos_configured(stream);
-			}
+			mock_completion_submit(complete_qos, &stream, sizeof(stream));
 		}
 	}
 
 	return 0;
 }
 
+static void complete_enable(const void *data)
+{
+	struct bt_bap_stream *stream = *(struct bt_bap_stream *const *)data;
+	struct bt_bap_unicast_client_cb *listener, *next;
+
+	SYS_SLIST_FOR_EACH_CONTAINER_SAFE(&unicast_client_cbs, listener, next, _node) {
+		if (listener->enable != NULL) {
+			listener->enable(stream, BT_BAP_ASCS_RSP_CODE_SUCCESS,
+					 BT_BAP_ASCS_REASON_NONE);
+		}
+	}
+
+	stream->ep->state = BT_BAP_EP_STATE_ENABLING;
+
+	if (stream->ops != NULL && stream->ops->enabled != NULL) {
+		stream->ops->enabled(stream);
+	}
+}
+
 int bt_bap_unicast_client_enable(struct bt_bap_stream *stream, const uint8_t meta[],
 				 size_t meta_len)
 {
-	struct bt_bap_unicast_client_cb *listener, *next;
 	int err;
 
 	ARG_UNUSED(meta);
@@ -266,27 +298,31 @@ int bt_bap_unicast_client_enable(struct bt_bap_stream *stream, const uint8_t met
 		return err;
 	}
 
+	mock_completion_submit(complete_enable, &stream, sizeof(stream));
+
+	return 0;
+}
+
+static void complete_metadata(const void *data)
+{
+	struct bt_bap_stream *stream = *(struct bt_bap_stream *const *)data;
+	struct bt_bap_unicast_client_cb *listener, *next;
+
 	SYS_SLIST_FOR_EACH_CONTAINER_SAFE(&unicast_client_cbs, listener, next, _node) {
-		if (listener->enable != NULL) {
-			listener->enable(stream, BT_BAP_ASCS_RSP_CODE_SUCCESS,
-					 BT_BAP_ASCS_REASON_NONE);
+		if (listener->metadata != NULL) {
+			listener->metadata(stream, BT_BAP_ASCS_RSP_CODE_SUCCESS,
+					   BT_BAP_ASCS_REASON_NONE);
 		}
 	}
 
-	stream->ep->state = BT_BAP_EP_STATE_ENABLING;
-
-	if (stream->ops != NULL && stream->ops->enabled != NULL) {
-		stream->ops->enabled(stream);
+	if (stream->ops != NULL && stream->ops->metadata_updated != NULL) {
+		stream->ops->metadata_updated(stream);
 	}
-
-	return 0;
 }
 
 int bt_bap_unicast_client_metadata(struct bt_bap_stream *stream, const uint8_t meta[],
 				   size_t meta_len)
 {
-	struct bt_bap_unicast_client_cb *listener, *next;
-
 	ARG_UNUSED(meta);
 	ARG_UNUSED(meta_len);
 
@@ -302,18 +338,29 @@ int bt_bap_unicast_client_metadata(struct bt_bap_stream *stream, const uint8_t m
 		return -EINVAL;
 	}
 
-	SYS_SLIST_FOR_EACH_CONTAINER_SAFE(&unicast_client_cbs, listener, next, _node) {
-		if (listener->metadata != NULL) {
-			listener->metadata(stream, BT_BAP_ASCS_RSP_CODE_SUCCESS,
-					   BT_BAP_ASCS_REASON_NONE);
-		}
-	}
-
-	if (stream->ops != NULL && stream->ops->metadata_updated != NULL) {
-		stream->ops->metadata_updated(stream);
-	}
+	mock_completion_submit(complete_metadata, &stream, sizeof(stream));
 
 	return 0;
+}
+
+static void complete_connect(const void *data)
+{
+	struct bt_bap_stream *stream = *(struct bt_bap_stream *const *)data;
+	struct bt_bap_ep *ep = stream->ep;
+
+	ep->iso->chan.state = BT_ISO_STATE_CONNECTED;
+	if (stream->ops != NULL && stream->ops->connected != NULL) {
+		stream->ops->connected(stream);
+	}
+
+	if (ep->dir == BT_AUDIO_DIR_SINK) {
+		/* Mocking that the unicast server automatically starts the stream */
+		ep->state = BT_BAP_EP_STATE_STREAMING;
+
+		if (stream->ops != NULL && stream->ops->started != NULL) {
+			stream->ops->started(stream);
+		}
+	}
 }
 
 int bt_bap_unicast_client_connect(struct bt_bap_stream *stream)
@@ -334,38 +381,15 @@ int bt_bap_unicast_client_connect(struct bt_bap_stream *stream)
 		return -EINVAL;
 	}
 
-	ep->iso->chan.state = BT_ISO_STATE_CONNECTED;
-	if (stream->ops != NULL && stream->ops->connected != NULL) {
-		stream->ops->connected(stream);
-	}
-
-	if (ep->dir == BT_AUDIO_DIR_SINK) {
-		/* Mocking that the unicast server automatically starts the stream */
-		ep->state = BT_BAP_EP_STATE_STREAMING;
-
-		if (stream->ops != NULL && stream->ops->started != NULL) {
-			stream->ops->started(stream);
-		}
-	}
+	mock_completion_submit(complete_connect, &stream, sizeof(stream));
 
 	return 0;
 }
 
-int bt_bap_unicast_client_start(struct bt_bap_stream *stream)
+static void complete_start(const void *data)
 {
+	struct bt_bap_stream *stream = *(struct bt_bap_stream *const *)data;
 	struct bt_bap_unicast_client_cb *listener, *next;
-
-	/* As per the ASCS spec, only source streams can be started by the client */
-	if (stream == NULL || stream->ep == NULL || stream->ep->dir == BT_AUDIO_DIR_SINK) {
-		return -EINVAL;
-	}
-
-	switch (stream->ep->state) {
-	case BT_BAP_EP_STATE_ENABLING:
-		break;
-	default:
-		return -EINVAL;
-	}
 
 	SYS_SLIST_FOR_EACH_CONTAINER_SAFE(&unicast_client_cbs, listener, next, _node) {
 		if (listener->start != NULL) {
@@ -379,38 +403,31 @@ int bt_bap_unicast_client_start(struct bt_bap_stream *stream)
 	if (stream->ops != NULL && stream->ops->started != NULL) {
 		stream->ops->started(stream);
 	}
-
-	return 0;
 }
 
-int bt_bap_unicast_client_disable(struct bt_bap_stream *stream)
+int bt_bap_unicast_client_start(struct bt_bap_stream *stream)
 {
-	struct bt_bap_unicast_client_cb *listener, *next;
-
-	if (stream == NULL || stream->ep == NULL) {
+	/* As per the ASCS spec, only source streams can be started by the client */
+	if (stream == NULL || stream->ep == NULL || stream->ep->dir == BT_AUDIO_DIR_SINK) {
 		return -EINVAL;
 	}
 
-	printk("%s %p %d\n", __func__, stream, stream->ep->dir);
-
 	switch (stream->ep->state) {
 	case BT_BAP_EP_STATE_ENABLING:
-	case BT_BAP_EP_STATE_STREAMING:
 		break;
 	default:
 		return -EINVAL;
 	}
 
-	if (stream == disable_err_stream) {
-		disable_err_stream = NULL;
+	mock_completion_submit(complete_start, &stream, sizeof(stream));
 
-		return disable_err;
-	}
+	return 0;
+}
 
-	/* Even though the ASCS spec does not have the disabling state for sink ASEs, the unicast
-	 * client implementation fakes the behavior of it and always calls the disabled callback
-	 * when leaving the streaming state in a non-release manner
-	 */
+static void complete_disable(const void *data)
+{
+	struct bt_bap_stream *stream = *(struct bt_bap_stream *const *)data;
+	struct bt_bap_unicast_client_cb *listener, *next;
 
 	SYS_SLIST_FOR_EACH_CONTAINER_SAFE(&unicast_client_cbs, listener, next, _node) {
 		if (listener->disable != NULL) {
@@ -441,28 +458,43 @@ int bt_bap_unicast_client_disable(struct bt_bap_stream *stream)
 			stream->ops->disabled(stream);
 		}
 	}
-
-	return 0;
 }
 
-int bt_bap_unicast_client_stop(struct bt_bap_stream *stream)
+int bt_bap_unicast_client_disable(struct bt_bap_stream *stream)
 {
-	struct bt_bap_unicast_client_cb *listener, *next;
-
-	printk("%s %p\n", __func__, stream);
-
-	/* As per the ASCS spec, only source streams can be stopped by the client */
-	if (stream == NULL || stream->ep == NULL || stream->ep->iso == NULL ||
-	    stream->ep->dir == BT_AUDIO_DIR_SINK) {
+	if (stream == NULL || stream->ep == NULL) {
 		return -EINVAL;
 	}
 
+	printk("%s %p %d\n", __func__, stream, stream->ep->dir);
+
 	switch (stream->ep->state) {
-	case BT_BAP_EP_STATE_DISABLING:
+	case BT_BAP_EP_STATE_ENABLING:
+	case BT_BAP_EP_STATE_STREAMING:
 		break;
 	default:
 		return -EINVAL;
 	}
+
+	if (stream == disable_err_stream) {
+		disable_err_stream = NULL;
+
+		return disable_err;
+	}
+
+	/* Even though the ASCS spec does not have the disabling state for sink ASEs, the unicast
+	 * client implementation fakes the behavior of it and always calls the disabled callback
+	 * when leaving the streaming state in a non-release manner
+	 */
+	mock_completion_submit(complete_disable, &stream, sizeof(stream));
+
+	return 0;
+}
+
+static void complete_stop(const void *data)
+{
+	struct bt_bap_stream *stream = *(struct bt_bap_stream *const *)data;
+	struct bt_bap_unicast_client_cb *listener, *next;
 
 	SYS_SLIST_FOR_EACH_CONTAINER_SAFE(&unicast_client_cbs, listener, next, _node) {
 		if (listener->stop != NULL) {
@@ -514,14 +546,52 @@ int bt_bap_unicast_client_stop(struct bt_bap_stream *stream)
 			}
 		}
 	}
+}
+
+int bt_bap_unicast_client_stop(struct bt_bap_stream *stream)
+{
+	printk("%s %p\n", __func__, stream);
+
+	/* As per the ASCS spec, only source streams can be stopped by the client */
+	if (stream == NULL || stream->ep == NULL || stream->ep->iso == NULL ||
+	    stream->ep->dir == BT_AUDIO_DIR_SINK) {
+		return -EINVAL;
+	}
+
+	switch (stream->ep->state) {
+	case BT_BAP_EP_STATE_DISABLING:
+		break;
+	default:
+		return -EINVAL;
+	}
+
+	mock_completion_submit(complete_stop, &stream, sizeof(stream));
 
 	return 0;
 }
 
-int bt_bap_unicast_client_release(struct bt_bap_stream *stream)
+static void complete_release(const void *data)
 {
+	struct bt_bap_stream *stream = *(struct bt_bap_stream *const *)data;
 	struct bt_bap_unicast_client_cb *listener, *next;
 
+	SYS_SLIST_FOR_EACH_CONTAINER_SAFE(&unicast_client_cbs, listener, next, _node) {
+		if (listener->release != NULL) {
+			listener->release(stream, BT_BAP_ASCS_RSP_CODE_SUCCESS,
+					  BT_BAP_ASCS_REASON_NONE);
+		}
+	}
+
+	stream->ep->state = BT_BAP_EP_STATE_IDLE;
+	bt_bap_stream_reset(stream);
+
+	if (stream->ops != NULL && stream->ops->released != NULL) {
+		stream->ops->released(stream);
+	}
+}
+
+int bt_bap_unicast_client_release(struct bt_bap_stream *stream)
+{
 	printk("%s %p\n", __func__, stream);
 
 	if (stream == NULL || stream->ep == NULL) {
@@ -539,19 +609,7 @@ int bt_bap_unicast_client_release(struct bt_bap_stream *stream)
 		return -EINVAL;
 	}
 
-	SYS_SLIST_FOR_EACH_CONTAINER_SAFE(&unicast_client_cbs, listener, next, _node) {
-		if (listener->release != NULL) {
-			listener->release(stream, BT_BAP_ASCS_RSP_CODE_SUCCESS,
-					  BT_BAP_ASCS_REASON_NONE);
-		}
-	}
-
-	stream->ep->state = BT_BAP_EP_STATE_IDLE;
-	bt_bap_stream_reset(stream);
-
-	if (stream->ops != NULL && stream->ops->released != NULL) {
-		stream->ops->released(stream);
-	}
+	mock_completion_submit(complete_release, &stream, sizeof(stream));
 
 	return 0;
 }

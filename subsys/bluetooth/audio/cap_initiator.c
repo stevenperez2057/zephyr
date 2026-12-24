@@ -1943,7 +1943,8 @@ void bt_cap_initiator_qos_configured(struct bt_cap_stream *cap_stream)
 
 			return;
 		}
-	} else if (bt_cap_common_subproc_is_type(BT_CAP_COMMON_SUBPROC_TYPE_RELEASE)) {
+	} else if (bt_cap_common_subproc_is_type(BT_CAP_COMMON_SUBPROC_TYPE_RELEASE) &&
+		   !active_proc->subproc_initiated) {
 		struct bt_cap_initiator_proc_param *proc_param;
 		struct bt_cap_stream *next_cap_stream;
 		struct bt_bap_stream *next_bap_stream;

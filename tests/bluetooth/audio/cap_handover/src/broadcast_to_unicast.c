@@ -35,6 +35,7 @@
 #include "cap_handover.h"
 #include "conn.h"
 #include "expects_util.h"
+#include "mock_completion_events.h"
 #include "test_common.h"
 
 static void mock_init_rule_before(const struct ztest_unit_test *test, void *fixture)
@@ -141,6 +142,7 @@ static void cap_handover_broadcast_to_unicast_test_suite_before(void *f)
 	zassert_equal(err, 0, "Unexpected return value %d", err);
 	err = bt_cap_initiator_broadcast_audio_start(fixture->broadcast_source, &fixture->ext_adv);
 	zassert_equal(err, 0, "Unexpected return value %d", err);
+	mock_completion_run();
 	zexpect_call_count("bt_cap_initiator_cb.broadcast_start_cb", 1,
 			   mock_broadcast_start_cb_fake.call_count);
 
@@ -233,6 +235,9 @@ static void cap_handover_broadcast_to_unicast_test_suite_after(void *f)
 		err = bt_cap_initiator_broadcast_audio_stop(fixture->broadcast_source);
 		zassert_true(err == 0 || err == -EALREADY || err == -EBADMSG,
 			     "Unexpected error: %d", err);
+		if (err == 0) {
+			mock_completion_run();
+		}
 		err = bt_cap_initiator_broadcast_audio_delete(fixture->broadcast_source);
 		zassert_true(err == 0, "Unexpected error: %d", err);
 		fixture->broadcast_source = NULL;
@@ -257,6 +262,9 @@ static void cap_handover_broadcast_to_unicast_test_suite_after(void *f)
 
 		err = bt_cap_initiator_unicast_audio_stop(&param);
 		zassert_true(err == 0 || err == -EALREADY, "Unexpected error: %d", err);
+		if (err == 0) {
+			mock_completion_run();
+		}
 
 		err = bt_cap_unicast_group_delete(unicast_group);
 		zassert_true(err == 0, "Unexpected error: %d", err);
@@ -290,6 +298,9 @@ static ZTEST_F(cap_handover_broadcast_to_unicast_test_suite, test_handover_broad
 
 	err = bt_cap_handover_broadcast_to_unicast(&fixture->broadcast_to_unicast_param);
 	zassert_equal(err, 0, "Unexpected return value %d", err);
+	zexpect_call_count("bt_cap_handover_cb.broadcast_to_unicast_complete", 0,
+			   mock_broadcast_to_unicast_complete_cb_fake.call_count);
+	mock_completion_run();
 	validate_handover_callback();
 	fixture->broadcast_source = NULL;
 }
@@ -303,6 +314,9 @@ static ZTEST_F(cap_handover_broadcast_to_unicast_test_suite,
 
 	err = bt_cap_handover_broadcast_to_unicast(&fixture->broadcast_to_unicast_param);
 	zassert_equal(err, 0, "Unexpected return value %d", err);
+	zexpect_call_count("bt_cap_handover_cb.broadcast_to_unicast_complete", 0,
+			   mock_broadcast_to_unicast_complete_cb_fake.call_count);
+	mock_completion_run();
 	validate_handover_callback();
 	fixture->broadcast_source = NULL;
 }

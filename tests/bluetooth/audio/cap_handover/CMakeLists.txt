@@ -5,6 +5,8 @@ cmake_minimum_required(VERSION 3.28.0)
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(bluetooth_cap_handover)
 
+target_compile_definitions(app PRIVATE BT_AUDIO_TEST_DEFER_CALLBACKS)
+
 target_include_directories(app PRIVATE
   ${ZEPHYR_BASE}/subsys/bluetooth/
 
@@ -48,4 +50,5 @@ target_sources(app PRIVATE
   ${ZEPHYR_BASE}/tests/bluetooth/audio/mocks/src/conn.c
   ${ZEPHYR_BASE}/tests/bluetooth/audio/mocks/src/gatt.c
   ${ZEPHYR_BASE}/tests/bluetooth/audio/mocks/src/iso.c
+  ${ZEPHYR_BASE}/tests/bluetooth/audio/mocks/src/mock_completion_events.c
 )

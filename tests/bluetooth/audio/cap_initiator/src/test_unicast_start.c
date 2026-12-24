@@ -36,6 +36,7 @@
 #include "cap_initiator.h"
 #include "conn.h"
 #include "expects_util.h"
+#include "mock_completion_events.h"
 #include "test_common.h"
 
 BUILD_ASSERT(CONFIG_BT_MAX_CONN * (CONFIG_BT_BAP_UNICAST_CLIENT_ASE_SNK_COUNT +
@@ -203,6 +204,8 @@ static void cap_initiator_test_unicast_start_after(void *f)
 		err = bt_cap_initiator_unicast_audio_stop(&param);
 		if (err != 0) {
 			printk("Failed to stop unicast audio (err %d)\n", err);
+		} else {
+			mock_completion_run();
 		}
 
 		err = bt_cap_unicast_group_delete(fixture->unicast_group);
@@ -227,6 +230,9 @@ static ZTEST_F(cap_initiator_test_unicast_start, test_initiator_unicast_start)
 
 	err = bt_cap_initiator_unicast_audio_start(&fixture->audio_start_param);
 	zassert_equal(err, 0, "Unexpected return value %d", err);
+	zexpect_call_count("bt_cap_initiator_cb.unicast_start_complete_cb", 0,
+			   mock_cap_initiator_unicast_start_complete_cb_fake.call_count);
+	mock_completion_run();
 
 	/* All streams started from the idle state, so all subprocedures were performed */
 	zexpect_call_count("bt_cap_initiator_cb.unicast_start_codec_configured", 1,
@@ -432,6 +438,7 @@ static ZTEST_F(cap_initiator_test_unicast_start,
 
 	err = bt_cap_initiator_unicast_audio_start(&fixture->audio_start_param);
 	zassert_equal(err, 0, "Unexpected return value %d", err);
+	mock_completion_run();
 
 	/* The streams had a different codec configuration, so the Codec Configuration
 	 * subprocedure was performed
@@ -504,6 +511,7 @@ static ZTEST_F(cap_initiator_test_unicast_start, test_initiator_unicast_start_st
 
 	err = bt_cap_initiator_unicast_audio_start(&fixture->audio_start_param);
 	zassert_equal(err, 0, "Unexpected return value %d", err);
+	mock_completion_run();
 
 	/* The streams were already codec configured, so that subprocedure was skipped, but the
 	 * QoS configuration was different so that subprocedure was performed
@@ -555,6 +563,7 @@ static ZTEST_F(cap_initiator_test_unicast_start, test_initiator_unicast_start_st
 
 	err = bt_cap_initiator_unicast_audio_start(&fixture->audio_start_param);
 	zassert_equal(err, 0, "Unexpected return value %d", err);
+	mock_completion_run();
 
 	/* The streams were already enabled with the requested configuration and metadata, so the
 	 * Codec Configuration, QoS Configuration and Enable subprocedures were all skipped

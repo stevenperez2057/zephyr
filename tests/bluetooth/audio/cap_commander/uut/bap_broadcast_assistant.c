@@ -26,9 +26,7 @@ static sys_slist_t broadcast_assistant_cbs = SYS_SLIST_STATIC_INIT(&broadcast_as
  * This allows us to test the CAP cancel command by not successfully sending all the
  * requests, so that we can cancel before the CAP commander implementation is done
  * with the procedure.
- * This is based on the fact that we are not actually sending any requests on air, and
- * that we are using this function as a synchronous function, rather than an asynchronous
- * function.
+ * In the mock, skipping the response leaves the procedure pending until cancellation.
  */
 static unsigned int add_src_skip;
 
@@ -104,12 +102,81 @@ int bt_bap_broadcast_assistant_unregister_cb(struct bt_bap_broadcast_assistant_c
 	return 0;
 }
 
+enum ba_event_type {
+	BA_ADD,
+	BA_MOD,
+	BA_REM,
+	BA_CODE,
+};
+
+struct mock_ba_event {
+	enum ba_event_type type;
+	struct bt_conn *conn;
+	struct bt_bap_scan_delegator_recv_state state;
+	uint8_t src_id;
+};
+
+static void dispatch_ba_event(void *data)
+{
+	const struct mock_ba_event *event = data;
+	struct bt_bap_broadcast_assistant_cb *listener, *next;
+
+	SYS_SLIST_FOR_EACH_CONTAINER_SAFE(&broadcast_assistant_cbs, listener, next, _node) {
+		switch (event->type) {
+		case BA_ADD:
+			if (listener->add_src != NULL) {
+				listener->add_src(event->conn, 0);
+			}
+			if (listener->recv_state != NULL) {
+				listener->recv_state(event->conn, 0, &event->state);
+			}
+			break;
+		case BA_MOD:
+			if (listener->mod_src != NULL) {
+				listener->mod_src(event->conn, 0);
+			}
+			if (listener->recv_state != NULL) {
+				listener->recv_state(event->conn, 0, &event->state);
+			}
+			break;
+		case BA_REM:
+			if (listener->rem_src != NULL) {
+				listener->rem_src(event->conn, 0);
+			}
+			if (listener->recv_state_removed != NULL) {
+				listener->recv_state_removed(event->conn, event->src_id);
+			}
+			break;
+		case BA_CODE:
+			if (listener->broadcast_code != NULL) {
+				listener->broadcast_code(event->conn, 0);
+			}
+			break;
+		}
+	}
+}
+
+static void queue_ba_event(enum ba_event_type type, struct bt_conn *conn,
+			   const struct bt_bap_scan_delegator_recv_state *state, uint8_t src_id)
+{
+	struct mock_ba_event event = {
+		.type = type,
+		.conn = conn,
+		.src_id = src_id,
+	};
+
+	if (state != NULL) {
+		event.state = *state;
+	}
+
+	test_mock_event_submit(dispatch_ba_event, &event, sizeof(event));
+}
+
 int bt_bap_broadcast_assistant_add_src(struct bt_conn *conn,
 				       const struct bt_bap_broadcast_assistant_add_src_param *param)
 {
 	struct bap_broadcast_assistant_instance *inst;
-	struct bt_bap_scan_delegator_recv_state state;
-	struct bt_bap_broadcast_assistant_cb *listener, *next;
+	struct bt_bap_scan_delegator_recv_state state = {0};
 
 	if (add_src_skip != 0) {
 		add_src_skip--;
@@ -142,14 +209,7 @@ int bt_bap_broadcast_assistant_add_src(struct bt_conn *conn,
 	bt_addr_le_copy(&inst->recv_states.addr, &param->addr);
 	bt_addr_le_copy(&state.addr, &param->addr);
 
-	SYS_SLIST_FOR_EACH_CONTAINER_SAFE(&broadcast_assistant_cbs, listener, next, _node) {
-		if (listener->add_src != NULL) {
-			listener->add_src(conn, 0);
-		}
-		if (listener->recv_state != NULL) {
-			listener->recv_state(conn, 0, &state);
-		}
-	}
+	queue_ba_event(BA_ADD, conn, &state, 0U);
 
 	return 0;
 }
@@ -158,8 +218,7 @@ int bt_bap_broadcast_assistant_mod_src(struct bt_conn *conn,
 				       const struct bt_bap_broadcast_assistant_mod_src_param *param)
 {
 	struct bap_broadcast_assistant_instance *inst;
-	struct bt_bap_scan_delegator_recv_state state;
-	struct bt_bap_broadcast_assistant_cb *listener, *next;
+	struct bt_bap_scan_delegator_recv_state state = {0};
 
 	zassert_not_null(conn, "conn is NULL");
 	zassert_not_null(param, "param is NULL");
@@ -178,14 +237,7 @@ int bt_bap_broadcast_assistant_mod_src(struct bt_conn *conn,
 		state.subgroups[i].bis_sync = param->subgroups[i].bis_sync;
 		inst->subgroups[i].bis_sync = param->subgroups[i].bis_sync;
 	}
-		SYS_SLIST_FOR_EACH_CONTAINER_SAFE(&broadcast_assistant_cbs, listener, next, _node) {
-			if (listener->mod_src != NULL) {
-				listener->mod_src(conn, 0);
-			}
-			if (listener->recv_state != NULL) {
-				listener->recv_state(conn, 0, &state);
-			}
-		}
+	queue_ba_event(BA_MOD, conn, &state, 0U);
 
 	return 0;
 }
@@ -193,7 +245,6 @@ int bt_bap_broadcast_assistant_mod_src(struct bt_conn *conn,
 int bt_bap_broadcast_assistant_rem_src(struct bt_conn *conn, uint8_t src_id)
 {
 	struct bap_broadcast_assistant_instance *inst;
-	struct bt_bap_broadcast_assistant_cb *listener, *next;
 
 	zassert_not_null(conn, "conn is NULL");
 
@@ -204,14 +255,7 @@ int bt_bap_broadcast_assistant_rem_src(struct bt_conn *conn, uint8_t src_id)
 		zassert_equal(0, inst->subgroups[i].bis_sync);
 	}
 
-	SYS_SLIST_FOR_EACH_CONTAINER_SAFE(&broadcast_assistant_cbs, listener, next, _node) {
-		if (listener->rem_src != NULL) {
-			listener->rem_src(conn, 0);
-		}
-		if (listener->recv_state_removed != NULL) {
-			listener->recv_state_removed(conn, src_id);
-		}
-	}
+	queue_ba_event(BA_REM, conn, NULL, src_id);
 
 	return 0;
 }
@@ -220,7 +264,6 @@ int bt_bap_broadcast_assistant_set_broadcast_code(
 	struct bt_conn *conn, uint8_t src_id,
 	const uint8_t broadcast_code[BT_ISO_BROADCAST_CODE_SIZE])
 {
-	struct bt_bap_broadcast_assistant_cb *listener, *next;
 	int err;
 
 	zassert_not_null(conn, "conn is NULL");
@@ -230,11 +273,7 @@ int bt_bap_broadcast_assistant_set_broadcast_code(
 	err = strncmp((const char *)broadcast_code, BROADCAST_CODE, sizeof(BROADCAST_CODE));
 	zassert_equal(0, err, "Unexpected broadcast code");
 
-	SYS_SLIST_FOR_EACH_CONTAINER_SAFE(&broadcast_assistant_cbs, listener, next, _node) {
-		if (listener->broadcast_code != NULL) {
-			listener->broadcast_code(conn, 0);
-		}
-	}
+	queue_ba_event(BA_CODE, conn, NULL, src_id);
 
 	return 0;
 }

@@ -34,6 +34,7 @@
 #include "cap_initiator.h"
 #include "conn.h"
 #include "expects_util.h"
+#include "mock_completion_events.h"
 #include "test_common.h"
 
 BUILD_ASSERT(CONFIG_BT_MAX_CONN * (CONFIG_BT_BAP_UNICAST_CLIENT_ASE_SNK_COUNT +
@@ -199,6 +200,8 @@ static void cap_initiator_test_unicast_stop_after(void *f)
 		err = bt_cap_initiator_unicast_audio_stop(&param);
 		if (err != 0) {
 			printk("Failed to stop unicast audio (err %d)\n", err);
+		} else {
+			mock_completion_run();
 		}
 
 		err = bt_cap_unicast_group_delete(fixture->unicast_group);
@@ -281,6 +284,7 @@ static ZTEST_F(cap_initiator_test_unicast_stop, test_initiator_unicast_stop_disa
 
 	err = bt_cap_initiator_unicast_audio_stop(&fixture->audio_stop_param);
 	zassert_equal(err, 0, "Unexpected return value %d", err);
+	mock_completion_run();
 
 	zexpect_call_count("bt_cap_initiator_cb.unicast_stop_complete_cb", 1,
 			   mock_cap_initiator_unicast_stop_complete_cb_fake.call_count);
@@ -316,6 +320,7 @@ static ZTEST_F(cap_initiator_test_unicast_stop, test_initiator_unicast_stop_disa
 
 	err = bt_cap_initiator_unicast_audio_stop(&fixture->audio_stop_param);
 	zassert_equal(err, 0, "Unexpected return value %d", err);
+	mock_completion_run();
 
 	zexpect_call_count("bt_cap_initiator_cb.unicast_stop_complete_cb", 1,
 			   mock_cap_initiator_unicast_stop_complete_cb_fake.call_count);
@@ -354,6 +359,7 @@ static ZTEST_F(cap_initiator_test_unicast_stop, test_initiator_unicast_stop_disa
 
 	err = bt_cap_initiator_unicast_audio_stop(&fixture->audio_stop_param);
 	zassert_equal(err, 0, "Unexpected return value %d", err);
+	mock_completion_run();
 
 	zexpect_call_count("bt_cap_initiator_cb.unicast_stop_complete_cb", 1,
 			   mock_cap_initiator_unicast_stop_complete_cb_fake.call_count);
@@ -377,6 +383,7 @@ static ZTEST_F(cap_initiator_test_unicast_stop,
 
 	err = bt_cap_initiator_unicast_audio_stop(&fixture->audio_stop_param);
 	zassert_equal(err, 0, "Unexpected return value %d", err);
+	mock_completion_run();
 
 	zexpect_call_count("bt_cap_initiator_cb.unicast_stop_complete_cb", 1,
 			   mock_cap_initiator_unicast_stop_complete_cb_fake.call_count);
@@ -414,6 +421,7 @@ static ZTEST_F(cap_initiator_test_unicast_stop,
 
 	err = bt_cap_initiator_unicast_audio_stop(&fixture->audio_stop_param);
 	zassert_equal(err, 0, "Unexpected return value %d", err);
+	mock_completion_run();
 
 	zexpect_call_count("bt_cap_initiator_cb.unicast_stop_complete_cb", 1,
 			   mock_cap_initiator_unicast_stop_complete_cb_fake.call_count);
@@ -450,6 +458,7 @@ static ZTEST_F(cap_initiator_test_unicast_stop, test_initiator_unicast_stop_rele
 
 	err = bt_cap_initiator_unicast_audio_stop(&fixture->audio_stop_param);
 	zassert_equal(err, 0, "Unexpected return value %d", err);
+	mock_completion_run();
 
 	zexpect_call_count("bt_cap_initiator_cb.unicast_stop_complete_cb", 1,
 			   mock_cap_initiator_unicast_stop_complete_cb_fake.call_count);
@@ -486,6 +495,7 @@ static ZTEST_F(cap_initiator_test_unicast_stop, test_initiator_unicast_stop_rele
 
 	err = bt_cap_initiator_unicast_audio_stop(&fixture->audio_stop_param);
 	zassert_equal(err, 0, "Unexpected return value %d", err);
+	mock_completion_run();
 
 	zexpect_call_count("bt_cap_initiator_cb.unicast_stop_complete_cb", 1,
 			   mock_cap_initiator_unicast_stop_complete_cb_fake.call_count);

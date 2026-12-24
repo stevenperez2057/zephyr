@@ -119,6 +119,7 @@ static void test_distribute_broadcast_code(
 
 	err = bt_cap_commander_distribute_broadcast_code(distribute_broadcast_code_param);
 	zassert_equal(0, err, "Unexpected return value %d", err);
+	test_mock_events_run();
 
 	zexpect_call_count("bt_cap_commander_cb.distribute_broadcast_code", 1,
 			   mock_cap_commander_distribute_broadcast_code_cb_fake.call_count);
@@ -159,6 +160,7 @@ ZTEST_F(cap_commander_test_distribute_broadcast_code,
 	 */
 	err = bt_cap_commander_distribute_broadcast_code(&fixture->distribute_broadcast_code_param);
 	zassert_equal(0, err, "Unexpected return value %d", err);
+	test_mock_events_run();
 
 	zexpect_call_count("bt_cap_commander_cb.distribute_broadcast_code", 2,
 			   mock_cap_commander_distribute_broadcast_code_cb_fake.call_count);
