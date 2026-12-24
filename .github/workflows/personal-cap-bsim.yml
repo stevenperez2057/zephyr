@@ -42,7 +42,7 @@ jobs:
         run: |
           west init -l zephyr
           west config manifest.group-filter -- +babblesim,-hal
-          west config manifest.project-filter -- '+hal_nordic,+cmsis,+cmsis_6'
+          west config manifest.project-filter -- '+hal_nordic,+cmsis,+cmsis_6,+libmetal'
           west update --narrow -o=--depth=1
           west packages pip --install
           df -h .
