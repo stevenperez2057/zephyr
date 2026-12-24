@@ -1,0 +1,146 @@
+name: AICS BabbleSim Regression Test
+
+on:
+  push:
+    branches:
+      - aics-ci
+
+permissions:
+  contents: read
+
+jobs:
+  aics:
+    name: AICS (${{ matrix.variant }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: baseline
+            ref: 98642b22c72b5ea879172e8a382c17f1fc384f6d
+          - variant: fixed
+            ref: 7e65fc2ce11c50a4f2068db589b50eca461b4db5
+
+    env:
+      ZEPHYR_BASE: ${{ github.workspace }}/zephyr
+      BSIM_OUT_PATH: ${{ github.workspace }}/tools/bsim
+      BSIM_COMPONENTS_PATH: ${{ github.workspace }}/tools/bsim/components
+      ZEPHYR_TOOLCHAIN_VARIANT: host/gnu
+      TEST_VARIANT: ${{ matrix.variant }}
+
+    steps:
+      - name: Download source code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.ref }}
+          path: zephyr
+          persist-credentials: false
+
+      - name: Install development tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            git gcc g++ gcc-multilib g++-multilib \
+            make cmake ninja-build gperf ccache \
+            device-tree-compiler python3-dev python3-venv \
+            python3-tk wget xz-utils file libmagic1 libsdl2-dev
+          python3 -m venv "$RUNNER_TEMP/aics-venv"
+          "$RUNNER_TEMP/aics-venv/bin/pip" install west==1.5.0
+          echo "$RUNNER_TEMP/aics-venv/bin" >> "$GITHUB_PATH"
+
+      - name: Initialize Zephyr and BabbleSim
+        run: |
+          west init -l zephyr
+          west config manifest.group-filter -- +babblesim,-hal
+          west config manifest.project-filter -- '+hal_nordic,+cmsis,+cmsis_6,+libmetal'
+          west update --narrow -o=--depth=1
+          west packages pip --install
+
+      - name: Build BabbleSim
+        run: make -C "$BSIM_OUT_PATH" everything -j4
+
+      - name: Run and verify AICS tests
+        working-directory: zephyr
+        run: |
+          set +e
+          west twister \
+            -p nrf5340bsim/nrf5340/cpuapp \
+            -T tests/bsim/bluetooth/audio \
+            -s bluetooth.audio.bsim \
+            --fixture bsim_multi_test \
+            --inline-logs \
+            --no-clean \
+            -j 4 \
+            -O "$GITHUB_WORKSPACE/aics-results"
+          rc=$?
+          set -e
+
+          TWISTER_RC="$rc" python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          report = Path(os.environ["GITHUB_WORKSPACE"]) / "aics-results/twister.json"
+          data = json.loads(report.read_text())
+          baseline = os.environ["TEST_VARIANT"] == "baseline"
+
+          targets = {
+              "micp.sh": "Could not set AICS mute (err -16)",
+              "vcp.sh": "Could not set AICS mute (err -16)",
+              "cap_capture_and_render.sh": "Failed to change microphone gain",
+          }
+
+          cases = [
+              c for suite in data["testsuites"]
+              for c in suite.get("testcases", [])
+          ]
+
+          for name, diagnostic in targets.items():
+              matches = [
+                  c for c in cases
+                  if c["identifier"].endswith("." + name)
+              ]
+
+              if len(matches) != 1:
+                  raise SystemExit(f"Missing or ambiguous test: {name}")
+
+              case = matches[0]
+              expected = "failed" if baseline else "passed"
+              print(f'{name}: {case["status"]} (expected {expected})')
+
+              if case["status"] != expected:
+                  raise SystemExit(f"Unexpected result: {name}")
+
+              if baseline and diagnostic not in case.get("log", ""):
+                  raise SystemExit(f"Expected failure not reproduced: {name}")
+
+          passed = sum(c["status"] == "passed" for c in cases)
+          failed = sum(c["status"] == "failed" for c in cases)
+          print(f"Passed: {passed}, Failed: {failed}")
+
+          expected = (55, 3) if baseline else (58, 0)
+          if (passed, failed) != expected or len(cases) != 58:
+              raise SystemExit("Unexpected test totals")
+
+          rc = int(os.environ["TWISTER_RC"])
+          if baseline and rc == 0:
+              raise SystemExit("Baseline unexpectedly passed")
+          if not baseline and rc != 0:
+              raise SystemExit("Modified test suite has failures")
+
+          print("Verification successful")
+          PY
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: aics-${{ matrix.variant }}-results
+          path: |
+            aics-results/twister.json
+            aics-results/twister.xml
+            aics-results/**/*.log
+          if-no-files-found: warn
+          retention-days: 14
