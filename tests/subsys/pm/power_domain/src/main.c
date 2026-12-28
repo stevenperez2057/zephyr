@@ -863,6 +863,45 @@ ZTEST(power_domain_1cpu, test_power_domain_resume_failure)
 	zassert_equal(state, PM_DEVICE_STATE_SUSPENDED);
 }
 
+ZTEST(power_domain_1cpu, test_disable_after_turn_on_failure_on_disabled_domain)
+{
+	const struct device *parent = DEVICE_DT_GET(TEST_DOMAIN_RESUME_FAIL);
+	const struct device *child = DEVICE_DT_GET(TEST_DEV_RESUME_FAIL);
+	int ret;
+
+	Z_TEST_SKIP_IFNDEF(CONFIG_PM_DEVICE_POWER_DOMAIN);
+
+	pm_device_init_suspended(parent);
+	pm_device_init_off(child);
+	zassert_ok(pm_device_runtime_enable(parent));
+	zassert_ok(pm_device_runtime_enable(child));
+
+	/* The parent resumes successfully despite a failed child notification. */
+	child_failed_action = PM_DEVICE_ACTION_TURN_ON;
+	fail_child_action = true;
+	ret = pm_device_runtime_disable(parent);
+	fail_child_action = false;
+	zassert_ok(ret);
+	zassert_false(pm_device_runtime_is_enabled(parent));
+	zassert_true(atomic_test_bit(&child->pm_base->flags, PM_DEVICE_FLAG_TURN_ON_FAILED));
+	assert_state(child, PM_DEVICE_STATE_SUSPENDED);
+
+	zassert_equal(pm_device_runtime_disable(child), -EAGAIN);
+	zassert_true(pm_device_runtime_is_enabled(child));
+	zassert_equal(pm_device_runtime_usage(child), 0);
+	zassert_false(atomic_test_bit(&child->pm_base->flags, PM_DEVICE_FLAG_PD_CLAIMED));
+	assert_state(child, PM_DEVICE_STATE_SUSPENDED);
+
+	/* A successful power cycle allows disable without taking a parent reference. */
+	zassert_ok(pm_device_runtime_enable(parent));
+	zassert_ok(pm_device_runtime_disable(parent));
+	zassert_ok(pm_device_runtime_disable(child));
+	assert_state(child, PM_DEVICE_STATE_ACTIVE);
+	zassert_false(atomic_test_bit(&child->pm_base->flags, PM_DEVICE_FLAG_PD_CLAIMED));
+	zassert_ok(pm_device_runtime_enable(child));
+	zassert_ok(pm_device_runtime_enable(parent));
+}
+
 ZTEST(power_domain_1cpu, test_runtime_mode_switch_failures_can_retry)
 {
 	const bool has_domain = IS_ENABLED(CONFIG_PM_DEVICE_POWER_DOMAIN);

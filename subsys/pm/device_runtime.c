@@ -885,7 +885,10 @@ static int runtime_disable_locked(const struct device *dev)
 	if (ret < 0) {
 		return ret;
 	}
-	if (domain != NULL && pm_device_runtime_is_enabled(domain) &&
+	/* A runtime-disabled domain can still have failed to turn this child on.
+	 * Let runtime_claim_domain() check readiness even when no claim is needed.
+	 */
+	if (domain != NULL && domain->pm_base != NULL &&
 	    !atomic_test_bit(&pm->flags, PM_DEVICE_FLAG_PD_CLAIMED)) {
 		ret = runtime_claim_domain(dev, domain, true);
 		if (ret < 0) {
