@@ -78,10 +78,10 @@ Start scanning for periodic advertisements for a server:
    BASS discover done with 1 recv states
    uart:~$ bt scan passive
    uart:~$ bap_broadcast_assistant scan_start
-   uart:~$ bap_broadcast_assistant scan_stop
-   uart:~$ bt scan off
    BASS scan start successful
    Found broadcaster with ID 0x05BD38 and addr R:1E:4D:0A:AA:6E:49 and sid 0x00
+   uart:~$ bap_broadcast_assistant scan_stop
+   uart:~$ bt scan off
 
 Adding a source to the receive state with add_src:
 --------------------------------------------------
