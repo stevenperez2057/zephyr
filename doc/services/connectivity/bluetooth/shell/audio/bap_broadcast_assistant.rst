@@ -31,8 +31,8 @@ subscribe to all notifications.
                            commands
    Subcommands:
    discover          : Discover BASS on the server
-   scan_start        : Start scanning for broadcasters
-   scan_stop         : Stop scanning for BISs
+   scan_start        : Notify BASS that scanning has started
+   scan_stop         : Notify BASS that scanning has stopped
    add_src           : Add a source <address: P:XX:XX:XX:XX:XX:XX or
                         R:XX:XX:XX:XX:XX:XX> <adv_sid> <sync_pa> <broadcast_id>
                         [<sync_bis>] [<pa_interval>] [<metadata>]
@@ -68,15 +68,18 @@ Start scanning for periodic advertisements for a server:
 --------------------------------------------------------
 
 .. note::
-   The Broadcast Assistant will not actually start scanning for periodic
-   advertisements, as that feature is still, at the time of writing, not
-   implemented.
+   The Bluetooth shell controls local scanning with :code:`bt scan passive`
+   and :code:`bt scan off`. The Broadcast Assistant scan commands only notify
+   the remote BASS server.
 
 .. code-block:: console
 
    uart:~$ bap_broadcast_assistant discover
    BASS discover done with 1 recv states
-   uart:~$ bap_broadcast_assistant scan_start true
+   uart:~$ bt scan passive
+   uart:~$ bap_broadcast_assistant scan_start
+   uart:~$ bap_broadcast_assistant scan_stop
+   uart:~$ bt scan off
    BASS scan start successful
    Found broadcaster with ID 0x05BD38 and addr R:1E:4D:0A:AA:6E:49 and sid 0x00
 
