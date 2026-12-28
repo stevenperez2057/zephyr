@@ -94,10 +94,14 @@ def compare(control, fixed):
 def main():
     if os.environ.get("GITHUB_ACTIONS") != "true" or sys.platform != "linux":
         raise RuntimeError("Run this check in the disposable Linux GitHub Actions checkout.")
-    if git("rev-parse", "HEAD~2").decode().strip() != BASE:
-        raise RuntimeError("Expected the two demo commits above the reviewed PR.")
+    git("merge-base", "--is-ancestor", BASE, "HEAD")
+    changed = set(git("diff", "--name-only", BASE, "HEAD").decode().splitlines())
+    expected = {IMPLEMENTATION, TEST_FILE, ".github/pm130953/check.py",
+                ".github/pm130953/PR130953-test-results.md", ".github/workflows/pm-130953.yml"}
+    if changed != expected:
+        raise RuntimeError("Unexpected changes relative to the reviewed PR.")
     for path, blob in [(IMPLEMENTATION, "87a896079f808f5582485b4feb108f6c132c5dd1"),
-                       (TEST_FILE, "94a723243a516be1de803761ab5389976f5c8123")]:
+                       (TEST_FILE, "68aa328e49f934520e2929129c70a14461846da5")]:
         if git("hash-object", path).decode().strip() != blob:
             raise RuntimeError(f"Unexpected contents in {path}")
     src = Path(IMPLEMENTATION)

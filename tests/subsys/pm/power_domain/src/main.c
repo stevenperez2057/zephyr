@@ -886,7 +886,15 @@ ZTEST(power_domain_1cpu, test_disable_after_turn_on_failure_on_disabled_domain)
 	zassert_true(atomic_test_bit(&child->pm_base->flags, PM_DEVICE_FLAG_TURN_ON_FAILED));
 	assert_state(child, PM_DEVICE_STATE_SUSPENDED);
 
-	zassert_equal(pm_device_runtime_disable(child), -EAGAIN);
+	ret = pm_device_runtime_disable(child);
+	if (ret != -EAGAIN) {
+		/* Suspend the child before powering off the shared domain so that
+		 * TURN_OFF clears TURN_ON_FAILED even when this assertion fails.
+		 */
+		zassert_ok(pm_device_runtime_enable(child));
+		zassert_ok(pm_device_runtime_enable(parent));
+	}
+	zassert_equal(ret, -EAGAIN, "pm_device_runtime_disable(child) returned %d", ret);
 	zassert_true(pm_device_runtime_is_enabled(child));
 	zassert_equal(pm_device_runtime_usage(child), 0);
 	zassert_false(atomic_test_bit(&child->pm_base->flags, PM_DEVICE_FLAG_PD_CLAIMED));
