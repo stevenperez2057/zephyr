@@ -64,7 +64,6 @@ struct bap_broadcast_assistant_recv_state_info {
 enum bap_broadcast_assistant_flag {
 	BAP_BA_FLAG_BUSY,
 	BAP_BA_FLAG_DISCOVER_IN_PROGRESS,
-	BAP_BA_FLAG_SCANNING,
 
 	BAP_BA_FLAG_NUM_FLAGS, /* keep as last */
 };
@@ -1118,6 +1117,15 @@ int bt_bap_broadcast_assistant_register_cb(struct bt_bap_broadcast_assistant_cb 
 		}
 	}
 
+	/* Provide scan results for application-owned scanning without starting a scan. */
+	if (cb->scan != NULL) {
+		const int err = bt_le_scan_cb_register(&scan_cb);
+
+		if (err != 0 && err != -EEXIST) {
+			return err;
+		}
+	}
+
 	sys_slist_append(&broadcast_assistant_cbs, &cb->_node);
 
 	return 0;
@@ -1136,10 +1144,9 @@ int bt_bap_broadcast_assistant_unregister_cb(struct bt_bap_broadcast_assistant_c
 	return 0;
 }
 
-int bt_bap_broadcast_assistant_scan_start(struct bt_conn *conn, bool start_scan)
+int bt_bap_broadcast_assistant_scan_start(struct bt_conn *conn)
 {
 	struct bt_bap_bass_cp_scan_start *cp;
-	int err;
 	struct bap_broadcast_assistant_instance *inst;
 
 	if (conn == NULL) {
@@ -1165,67 +1172,18 @@ int bt_bap_broadcast_assistant_scan_start(struct bt_conn *conn, bool start_scan)
 		return -EBUSY;
 	}
 
-	/* TODO: Remove the start_scan parameter and support from the assistant */
-	if (start_scan) {
-		static bool cb_registered;
-
-		if (atomic_test_and_set_bit(inst->flags, BAP_BA_FLAG_SCANNING)) {
-			LOG_DBG("Already scanning");
-
-			atomic_clear_bit(inst->flags, BAP_BA_FLAG_BUSY);
-
-			return -EALREADY;
-		}
-
-		if (!cb_registered) {
-			bt_le_scan_cb_register(&scan_cb);
-			cb_registered = true;
-		}
-
-		err = bt_le_scan_start(BT_LE_SCAN_PASSIVE, NULL);
-		if (err != 0) {
-			LOG_DBG("Could not start scan (%d)", err);
-
-			atomic_clear_bit(inst->flags, BAP_BA_FLAG_BUSY);
-			atomic_clear_bit(inst->flags, BAP_BA_FLAG_SCANNING);
-
-			/* Report expected possible errors */
-			if (err == -EAGAIN) {
-				return err;
-			}
-
-			LOG_DBG("Unexpected err %d from bt_le_scan_start", err);
-
-			return -ENOEXEC;
-		}
-	}
-
 	/* Reset buffer before using */
 	net_buf_simple_reset(&inst->net_buf);
 	cp = net_buf_simple_add(&inst->net_buf, sizeof(*cp));
 
 	cp->opcode = BT_BAP_BASS_OP_SCAN_START;
 
-	err = bt_bap_broadcast_assistant_common_cp(conn, &inst->net_buf);
-	if (err != 0 && start_scan) {
-		/* bt_bap_broadcast_assistant_common_cp clears the busy flag on error */
-		err = bt_le_scan_stop();
-		if (err != 0) {
-			LOG_DBG("Could not stop scan (%d)", err);
-
-			return -ENOEXEC;
-		}
-
-		atomic_clear_bit(inst->flags, BAP_BA_FLAG_SCANNING);
-	}
-
-	return err;
+	return bt_bap_broadcast_assistant_common_cp(conn, &inst->net_buf);
 }
 
 int bt_bap_broadcast_assistant_scan_stop(struct bt_conn *conn)
 {
 	struct bt_bap_bass_cp_scan_stop *cp;
-	int err;
 	struct bap_broadcast_assistant_instance *inst;
 
 	if (conn == NULL) {
@@ -1247,19 +1205,6 @@ int bt_bap_broadcast_assistant_scan_stop(struct bt_conn *conn)
 		LOG_DBG("instance busy");
 
 		return -EBUSY;
-	}
-
-	if (atomic_test_bit(inst->flags, BAP_BA_FLAG_SCANNING)) {
-		err = bt_le_scan_stop();
-		if (err != 0) {
-			LOG_DBG("Could not stop scan (%d)", err);
-
-			atomic_clear_bit(inst->flags, BAP_BA_FLAG_BUSY);
-
-			return err;
-		}
-
-		atomic_clear_bit(inst->flags, BAP_BA_FLAG_SCANNING);
 	}
 
 	/* Reset buffer before using */

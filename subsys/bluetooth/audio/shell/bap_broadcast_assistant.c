@@ -417,22 +417,11 @@ static int cmd_bap_broadcast_assistant_scan_start(const struct shell *sh,
 						  size_t argc, char **argv)
 {
 	int result;
-	int start_scan = false;
 
-	if (argc > 1) {
-		result = 0;
+	ARG_UNUSED(argc);
+	ARG_UNUSED(argv);
 
-		start_scan = shell_strtobool(argv[1], 0, &result);
-		if (result != 0) {
-			shell_error(sh, "Could not parse start_scan: %d",
-				    result);
-
-			return -ENOEXEC;
-		}
-	}
-
-	result = bt_bap_broadcast_assistant_scan_start(default_conn,
-						       (bool)start_scan);
+	result = bt_bap_broadcast_assistant_scan_start(default_conn);
 	if (result) {
 		shell_print(sh, "Fail: %d", result);
 	}
@@ -1269,9 +1258,9 @@ SHELL_STATIC_SUBCMD_SET_CREATE(
 	bap_broadcast_assistant_cmds,
 	SHELL_CMD_ARG(discover, NULL, "Discover BASS on the server",
 		      cmd_bap_broadcast_assistant_discover, 1, 0),
-	SHELL_CMD_ARG(scan_start, NULL, "Start scanning for broadcasters",
-		      cmd_bap_broadcast_assistant_scan_start, 1, 1),
-	SHELL_CMD_ARG(scan_stop, NULL, "Stop scanning for BISs",
+	SHELL_CMD_ARG(scan_start, NULL, "Notify BASS that scanning has started",
+		      cmd_bap_broadcast_assistant_scan_start, 1, 0),
+	SHELL_CMD_ARG(scan_stop, NULL, "Notify BASS that scanning has stopped",
 		      cmd_bap_broadcast_assistant_scan_stop, 1, 0),
 	SHELL_CMD_ARG(add_src, NULL,
 		      "Add a source <address: P:XX:XX:XX:XX:XX:XX or "

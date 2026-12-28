@@ -2116,6 +2116,9 @@ uint8_t btp_bap_broadcast_discover_scan_delegators(const void *cmd, uint16_t cmd
 	return BTP_STATUS_VAL(err);
 }
 
+/* BTP owns local scanning for the Broadcast Assistant scan commands. */
+static bool ba_scan_owned;
+
 uint8_t btp_bap_broadcast_assistant_scan_start(const void *cmd, uint16_t cmd_len, void *rsp,
 					       uint16_t *rsp_len)
 {
@@ -2134,7 +2137,23 @@ uint8_t btp_bap_broadcast_assistant_scan_start(const void *cmd, uint16_t cmd_len
 		return BTP_STATUS_FAILED;
 	}
 
-	err = bt_bap_broadcast_assistant_scan_start(conn, true);
+	err = bt_le_scan_start(BT_LE_SCAN_PASSIVE, NULL);
+	if (err != 0) {
+		bt_conn_unref(conn);
+		return BTP_STATUS_VAL(err);
+	}
+
+	ba_scan_owned = true;
+	err = bt_bap_broadcast_assistant_scan_start(conn);
+	if (err != 0) {
+		const int stop_err = bt_le_scan_stop();
+
+		if (stop_err == 0 || stop_err == -EALREADY) {
+			ba_scan_owned = false;
+		} else {
+			LOG_DBG("Failed to stop local scan: %d", stop_err);
+		}
+	}
 
 	bt_conn_unref(conn);
 
@@ -2157,6 +2176,15 @@ uint8_t btp_bap_broadcast_assistant_scan_stop(const void *cmd, uint16_t cmd_len,
 	conn = bt_conn_lookup_addr_le(BT_ID_DEFAULT, &cp->address);
 	if (!conn) {
 		return BTP_STATUS_FAILED;
+	}
+
+	if (ba_scan_owned) {
+		err = bt_le_scan_stop();
+		if (err != 0 && err != -EALREADY) {
+			bt_conn_unref(conn);
+			return BTP_STATUS_VAL(err);
+		}
+		ba_scan_owned = false;
 	}
 
 	err = bt_bap_broadcast_assistant_scan_stop(conn);

@@ -2809,7 +2809,7 @@ struct bt_bap_broadcast_assistant_cb {
 	 * @brief Callback function for Broadcast Audio Scan Service client scan results
 	 *
 	 * Called when the scanner finds an advertiser that advertises the
-	 * BT_UUID_BROADCAST_AUDIO UUID.
+	 * BT_UUID_BROADCAST_AUDIO UUID during application-managed scanning.
 	 *
 	 * @param info          Advertiser information.
 	 * @param broadcast_id  24-bit broadcast ID.
@@ -2910,44 +2910,38 @@ struct bt_bap_broadcast_assistant_cb {
 int bt_bap_broadcast_assistant_discover(struct bt_conn *conn);
 
 /**
- * @brief Scan start for BISes for a remote server.
+ * @brief Notify a remote server that broadcast source scanning has started.
  *
- * This will let the Broadcast Audio Scan Service server know that this device
- * is actively scanning for broadcast sources.
- * The function can optionally also start scanning, if the caller does not want
- * to start scanning itself.
+ * This writes the Remote Scan Started operation to the Broadcast Audio Scan Service
+ * server. It does not start local scanning. The application controls local scanning
+ * using bt_le_scan_start() and receives broadcast results through the registered
+ * bt_bap_broadcast_assistant_cb::scan callback.
  *
- * Scan results, if @p start_scan is true, is sent to the
- * bt_bap_broadcast_assistant_scan_cb callback.
+ * @param conn Connection to the Broadcast Audio Scan Service server.
  *
- * @param conn          Connection to the Broadcast Audio Scan Service server.
- *                      Used to let the server know that we are scanning.
- * @param start_scan    Start scanning if true. If false, the application should
- *                      enable scan itself.
-
  * @retval 0 Success
- * @retval -EINVAL @p conn is NULL of if @p conn has not done discovery
+ * @retval -EINVAL @p conn is NULL or @p conn has not done discovery
  * @retval -EBUSY Another operation is already in progress for this @p conn
- * @retval -EAGAIN Bluetooth has not been enabled.
  * @retval -ENOTCONN @p conn is not connected
- * @retval -ENOMEM Could not allocated memory for the request
- * @retval -ENOEXEC Unexpected scan or GATT error
+ * @retval -ENOMEM Could not allocate memory for the request
+ * @retval -ENOEXEC Unexpected GATT error
  */
-int bt_bap_broadcast_assistant_scan_start(struct bt_conn *conn,
-					  bool start_scan);
+int bt_bap_broadcast_assistant_scan_start(struct bt_conn *conn);
 
 /**
- * @brief Stop remote scanning for BISes for a server.
+ * @brief Notify a remote server that broadcast source scanning has stopped.
  *
- * @param conn   Connection to the server.
-
+ * This writes the Remote Scan Stopped operation. This does not stop local scanning;
+ * the application controls local scanning using bt_le_scan_stop().
+ *
+ * @param conn Connection to the Broadcast Audio Scan Service server.
+ *
  * @retval 0 Success
- * @retval -EINVAL @p conn is NULL of if @p conn has not done discovery
+ * @retval -EINVAL @p conn is NULL or @p conn has not done discovery
  * @retval -EBUSY Another operation is already in progress for this @p conn
- * @retval -EAGAIN Bluetooth has not been enabled.
  * @retval -ENOTCONN @p conn is not connected
- * @retval -ENOMEM Could not allocated memory for the request
- * @retval -ENOEXEC Unexpected scan or GATT error
+ * @retval -ENOMEM Could not allocate memory for the request
+ * @retval -ENOEXEC Unexpected GATT error
  */
 int bt_bap_broadcast_assistant_scan_stop(struct bt_conn *conn);
 

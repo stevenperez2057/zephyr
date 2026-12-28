@@ -425,9 +425,16 @@ static void test_bass_scan_start(void)
 {
 	int err;
 
-	LOG_INF("Starting scan");
+	LOG_INF("Starting local scan");
+	UNSET_FLAG(flag_broadcaster_found);
+	err = bt_le_scan_start(BT_LE_SCAN_PASSIVE, NULL);
+	if (err != 0) {
+		FAIL("Could not start local scan (err %d)\n", err);
+		return;
+	}
+
 	UNSET_FLAG(flag_write_complete);
-	err = bt_bap_broadcast_assistant_scan_start(default_conn, true);
+	err = bt_bap_broadcast_assistant_scan_start(default_conn);
 	if (err != 0) {
 		FAIL("Could not write scan start to BASS (err %d)\n", err);
 		return;
@@ -451,6 +458,14 @@ static void test_bass_scan_stop(void)
 	}
 
 	WAIT_FOR_FLAG(flag_write_complete);
+
+	/* BASS Scan Stop does not stop the application-owned local scan. */
+	err = bt_le_scan_stop();
+	if (err != 0) {
+		FAIL("Local scan no longer running after BASS Scan Stop (err %d)\n", err);
+		return;
+	}
+
 	LOG_INF("Scan stopped");
 }
 
