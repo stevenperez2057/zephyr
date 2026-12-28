@@ -1,0 +1,114 @@
+name: BAP Scanner Ownership Regression Tests
+
+on:
+  push:
+    branches:
+      - bap-scanner-ownership-128139-ci
+
+permissions:
+  contents: read
+
+jobs:
+  bap-regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+
+    env:
+      ZEPHYR_BASE: ${{ github.workspace }}/zephyr
+      BSIM_OUT_PATH: ${{ github.workspace }}/tools/bsim
+      BSIM_COMPONENTS_PATH: ${{ github.workspace }}/tools/bsim/components
+      ZEPHYR_TOOLCHAIN_VARIANT: host/gnu
+
+    steps:
+      - name: Download source code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: zephyr
+          persist-credentials: false
+
+      - name: Install development tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            git gcc g++ gcc-multilib g++-multilib \
+            make cmake ninja-build gperf ccache \
+            device-tree-compiler python3-dev python3-venv \
+            python3-tk wget xz-utils file libmagic1 libsdl2-dev
+          python3 -m venv "$RUNNER_TEMP/bap-venv"
+          "$RUNNER_TEMP/bap-venv/bin/pip" install west==1.5.0
+          echo "$RUNNER_TEMP/bap-venv/bin" >> "$GITHUB_PATH"
+
+      - name: Initialize Zephyr and BabbleSim
+        run: |
+          west init -l zephyr
+          west config manifest.group-filter -- +babblesim,-hal
+          west config manifest.project-filter -- '+hal_nordic,+cmsis,+cmsis_6,+libmetal'
+          west update --narrow -o=--depth=1
+          west packages pip --install
+
+      - name: Build BabbleSim
+        run: make -C "$BSIM_OUT_PATH" everything -j4
+
+      - name: Run Bluetooth Audio regression tests
+        working-directory: zephyr
+        run: |
+          west twister \
+            -p nrf5340bsim/nrf5340/cpuapp \
+            -T tests/bsim/bluetooth/audio \
+            -s bluetooth.audio.bsim \
+            --fixture bsim_multi_test \
+            --inline-logs --no-clean -j 4 \
+            -O "$GITHUB_WORKSPACE/bap-results"
+
+      - name: Verify both BAP Assistant scenarios
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          report = Path(os.environ["GITHUB_WORKSPACE"]) / "bap-results/twister.json"
+          data = json.loads(report.read_text())
+          cases = [c for s in data["testsuites"] for c in s.get("testcases", [])]
+
+          for name in (
+              "bap_broadcast_audio_assistant.sh",
+              "bap_broadcast_audio_assistant_incorrect_code.sh",
+          ):
+              matches = [c for c in cases if c["identifier"].endswith("." + name)]
+              if len(matches) != 1 or matches[0]["status"] != "passed":
+                  raise SystemExit(f"Test missing or failed: {name}")
+              print(f"PASS: {name}")
+          PY
+
+      - name: Build Bluetooth Audio Shell
+        working-directory: zephyr
+        run: |
+          west twister -p native_sim/native \
+            -T tests/bluetooth/shell \
+            -s bluetooth.audio.shell \
+            --build-only --inline-logs \
+            -O "$GITHUB_WORKSPACE/shell-results"
+
+      - name: Build Bluetooth Audio Tester
+        working-directory: zephyr
+        run: |
+          west twister -p nrf5340bsim/nrf5340/cpuapp \
+            -T tests/bluetooth/tester \
+            -s bluetooth.audio.tester_bsim \
+            --build-only --inline-logs \
+            -O "$GITHUB_WORKSPACE/tester-results"
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: bap-scan-ownership-results
+          path: |
+            bap-results/twister.json
+            bap-results/**/*.log
+            shell-results/twister.json
+            shell-results/**/*.log
+            tester-results/twister.json
+            tester-results/**/*.log
+          retention-days: 14
