@@ -316,6 +316,29 @@ static ZTEST_F(cap_handover_unicast_to_broadcast_test_suite, test_handover_unica
 	fixture->unicast_group = NULL;
 }
 
+static void cancel_from_created_cb(struct bt_cap_broadcast_source *source)
+{
+	int err;
+
+	zassert_not_null(source);
+	err = bt_cap_handover_cancel();
+	zassert_equal(-EBUSY, err, "Unexpected return value %d", err);
+	zassert_equal(0, mock_unicast_to_broadcast_complete_cb_fake.call_count);
+}
+
+static ZTEST_F(cap_handover_unicast_to_broadcast_test_suite,
+	       test_handover_cancel_from_created_cb)
+{
+	int err;
+
+	mock_unicast_to_broadcast_created_cb_fake.custom_fake = cancel_from_created_cb;
+	err = bt_cap_handover_unicast_to_broadcast(&fixture->unicast_to_broadcast_param);
+	zassert_equal(0, err, "Unexpected return value %d", err);
+	zassert_equal(1, mock_unicast_to_broadcast_created_cb_fake.call_count);
+	validate_handover_callback();
+	fixture->unicast_group = NULL;
+}
+
 static ZTEST_F(cap_handover_unicast_to_broadcast_test_suite,
 	       test_handover_unicast_to_broadcast_inactive_adv)
 {

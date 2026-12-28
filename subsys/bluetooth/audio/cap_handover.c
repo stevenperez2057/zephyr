@@ -1125,6 +1125,15 @@ int bt_cap_handover_cancel(void)
 		return -EOPNOTSUPP;
 	}
 
+	/* Handover callbacks may run while the procedure lock is held. Completing the
+	 * procedure recursively would clear parameters that the caller is still using.
+	 */
+	if (bt_cap_common_get_active_proc_mutex_lock_count(active_proc) > 1U) {
+		bt_cap_common_unlock_proc();
+		LOG_DBG("Cannot cancel a handover from a nested callback");
+		return -EBUSY;
+	}
+
 	bt_cap_common_abort_proc(NULL, -ECANCELED);
 	bt_cap_handover_complete(active_proc);
 

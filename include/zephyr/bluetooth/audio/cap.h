@@ -1045,6 +1045,9 @@ struct bt_cap_handover_cb {
 	 * bt_le_per_adv_set_data(). The procedure will finish once the CAP acceptors have synced
 	 * to the newly created broadcast source.
 	 *
+	 * This callback must return before the procedure can be cancelled with
+	 * bt_cap_handover_cancel(). Calling it from this callback returns -EBUSY.
+	 *
 	 * @param broadcast_source Pointer to newly created broadcast source.
 	 */
 	void (*unicast_to_broadcast_created)(struct bt_cap_broadcast_source *broadcast_source);
@@ -1202,6 +1205,7 @@ int bt_cap_handover_broadcast_to_unicast(
  * @retval 0 on success
  * @retval -EALREADY if no procedure is active
  * @retval -EOPNOTSUPP A procedure is active, but it is not a Handover procedure.
+ * @retval -EBUSY Called recursively while a Handover procedure is being processed.
  */
 int bt_cap_handover_cancel(void);
 

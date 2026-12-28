@@ -145,3 +145,26 @@ static ZTEST_F(cap_handover_test_cancel, test_handover_cancel_not_handover)
 	err = bt_cap_handover_cancel();
 	zassert_equal(-EOPNOTSUPP, err, "Unexpected return value %d", err);
 }
+
+static ZTEST_F(cap_handover_test_cancel, test_handover_cancel_locked)
+{
+	struct bt_cap_common_proc *active_proc;
+	uint32_t lock_count;
+	bool active;
+	int err;
+
+	fixture->active_proc->proc_param.handover.is_unicast_to_broadcast = true;
+	active_proc = bt_cap_common_get_active_proc();
+	err = bt_cap_handover_cancel();
+	lock_count = bt_cap_common_get_active_proc_mutex_lock_count(active_proc);
+	active = bt_cap_common_proc_is_active();
+	bt_cap_common_unlock_proc();
+
+	zassert_equal(-EBUSY, err, "Unexpected return value %d", err);
+	zassert_equal(1U, lock_count);
+	zassert_true(active);
+	zassert_equal(0, mock_unicast_to_broadcast_complete_cb_fake.call_count);
+
+	/* A normal cancellation still works once the original lock is released. */
+	test_cancel(fixture);
+}
